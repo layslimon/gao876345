@@ -1,0 +1,2203 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>长途自驾混跑路线规划器 Pro · 收费站吸附版</title>
+  <style>
+    :root {
+      --bg-app: #f1f5f9;
+      --bg-panel: #ffffff;
+      --bg-subtle: #f8fafc;
+      --border: #e2e8f0;
+      --border-strong: #cbd5e1;
+      --text-main: #0f172a;
+      --text-muted: #64748b;
+      --text-light: #94a3b8;
+      --orange: #f97316;
+      --orange-bg: #fff7ed;
+      --orange-border: #fed7aa;
+      --amber: #d97706;
+      --amber-bg: #fef3c7;
+      --amber-border: #fde68a;
+      --green: #10b981;
+      --green-bg: #ecfdf5;
+      --green-border: #a7f3d0;
+      --blue: #2563eb;
+      --blue-bg: #eff6ff;
+      --blue-border: #bfdbfe;
+      --indigo: #4f46e5;
+      --indigo-dark: #4338ca;
+      --indigo-bg: #eef2ff;
+      --indigo-border: #c7d2fe;
+      --purple: #7c3aed;
+      --purple-bg: #f5f3ff;
+      --red: #ef4444;
+      --shadow-sm: 0 1px 2px rgba(15, 23, 42, 0.05);
+      --shadow-md: 0 4px 16px rgba(15, 23, 42, 0.08);
+      --shadow-lg: 0 10px 28px rgba(15, 23, 42, 0.14);
+      --radius-sm: 8px;
+      --radius-md: 12px;
+      --sidebar-w: 420px;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      height: 100%;
+      width: 100%;
+      overflow: hidden;
+      font-family: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      background: var(--bg-app);
+      color: var(--text-main);
+      font-size: 13px;
+      line-height: 1.45;
+    }
+
+    .app-shell {
+      display: flex;
+      height: 100vh;
+      height: 100dvh;
+      width: 100vw;
+      overflow: hidden;
+      position: relative;
+    }
+
+    /* ================= 移动端遮罩与菜单按钮（严格层级隔离） ================= */
+    .mobile-backdrop {
+      display: none;
+      position: fixed;
+      inset: 0;
+      background: rgba(15, 23, 42, 0.45);
+      backdrop-filter: blur(2px);
+      z-index: 1900;
+    }
+    .mobile-backdrop.active { display: block; }
+
+    .mobile-toggle {
+      display: none;
+      position: fixed;
+      left: 12px;
+      top: 12px;
+      z-index: 1800;
+      width: 40px;
+      height: 40px;
+      border-radius: 10px;
+      background: #ffffff;
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--shadow-md);
+      font-size: 18px;
+      color: var(--text-main);
+      cursor: pointer;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* ================= 左侧控制与寻优面板 ================= */
+    .sidebar {
+      width: var(--sidebar-w);
+      min-width: var(--sidebar-w);
+      height: 100%;
+      background: #ffffff;
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      position: relative;
+      z-index: 2000;
+      isolation: isolate;
+      box-shadow: var(--shadow-md);
+      transition: transform 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    }
+
+    .sidebar-header {
+      padding: 12px 16px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      background: linear-gradient(135deg, #ffffff 0%, #f8fafc 100%);
+      flex-shrink: 0;
+    }
+
+    .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+    .brand-icon {
+      width: 34px; height: 34px; border-radius: 10px;
+      background: linear-gradient(135deg, var(--indigo) 0%, var(--orange) 100%);
+      color: #fff; display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 14px; flex-shrink: 0;
+      box-shadow: 0 3px 10px rgba(79, 70, 229, 0.28);
+    }
+    .brand-title { font-size: 14px; font-weight: 800; color: var(--text-main); line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    .brand-sub { font-size: 11px; color: var(--text-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .mode-badge {
+      padding: 3px 9px; border-radius: 999px; font-size: 11px; font-weight: 600;
+      display: inline-flex; align-items: center; gap: 5px; white-space: nowrap; flex-shrink: 0;
+    }
+    .mode-badge.demo { background: var(--amber-bg); color: #b45309; border: 1px solid var(--amber-border); }
+    .mode-badge.live { background: var(--green-bg); color: #047857; border: 1px solid var(--green-border); }
+    .mode-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+
+    .sidebar-close-btn {
+      display: none;
+      width: 30px; height: 30px; border-radius: 8px; border: 1px solid var(--border);
+      background: var(--bg-subtle); color: var(--text-muted); font-size: 16px; cursor: pointer;
+      align-items: center; justify-content: center; flex-shrink: 0;
+    }
+
+    .sidebar-scroll {
+      flex: 1;
+      overflow-y: auto;
+      -webkit-overflow-scrolling: touch;
+      padding: 12px 14px 28px;
+      display: flex;
+      flex-direction: column;
+      gap: 11px;
+      background: #ffffff;
+    }
+    .sidebar-scroll::-webkit-scrollbar { width: 6px; }
+    .sidebar-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+
+    /* 卡片 */
+    .card {
+      background: var(--bg-panel);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-md);
+      padding: 12px;
+      box-shadow: var(--shadow-sm);
+    }
+    .card-header {
+      display: flex; align-items: center; justify-content: space-between;
+      margin-bottom: 9px; gap: 8px;
+    }
+    .card-title {
+      font-size: 13px; font-weight: 700; color: var(--text-main);
+      display: flex; align-items: center; gap: 6px;
+    }
+    .collapse-btn {
+      background: none; border: none; color: var(--text-muted); cursor: pointer;
+      font-size: 11.5px; padding: 3px 7px; border-radius: 6px; font-weight: 600;
+    }
+    .collapse-btn:hover { background: var(--bg-subtle); color: var(--text-main); }
+
+    /* 表单与按钮 */
+    .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .form-group { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+    .form-group.full { grid-column: 1 / -1; }
+    .form-label {
+      font-size: 11px; font-weight: 600; color: var(--text-muted);
+      display: flex; justify-content: space-between; align-items: center; gap: 4px;
+    }
+    .input {
+      width: 100%; padding: 7px 9px; border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm); font-size: 12.5px; color: var(--text-main);
+      background: #fff; outline: none; transition: border-color 0.15s, box-shadow 0.15s;
+    }
+    .input:focus { border-color: var(--indigo); box-shadow: 0 0 0 3px rgba(79, 70, 229, 0.12); }
+
+    .seg-control {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 3px;
+      background: var(--bg-app); padding: 3px; border-radius: var(--radius-sm);
+    }
+    .seg-control.three { grid-template-columns: repeat(3, 1fr); }
+    .seg-btn {
+      border: none; background: transparent; padding: 6px 4px; border-radius: 6px;
+      font-size: 11.5px; font-weight: 600; color: var(--text-muted); cursor: pointer;
+      transition: all 0.15s;
+    }
+    .seg-btn.active { background: #fff; color: var(--indigo); box-shadow: var(--shadow-sm); }
+
+    .btn-row { display: flex; gap: 8px; margin-top: 10px; }
+    .btn {
+      display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+      padding: 8px 12px; border-radius: var(--radius-sm); font-size: 12.5px;
+      font-weight: 600; cursor: pointer; border: 1px solid transparent;
+      transition: all 0.15s; user-select: none; white-space: nowrap;
+    }
+    .btn:disabled { opacity: 0.55; cursor: not-allowed; }
+    .btn-primary { background: var(--indigo); color: #fff; flex: 1; }
+    .btn-primary:hover:not(:disabled) { background: var(--indigo-dark); }
+    .btn-outline { background: #fff; border-color: var(--border-strong); color: var(--text-main); }
+    .btn-outline:hover:not(:disabled) { background: var(--bg-subtle); }
+    .btn-danger { background: #fee2e2; color: #b91c1c; border-color: #fecaca; }
+    .btn-sm { padding: 5px 9px; font-size: 11px; }
+
+    .switch-row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 6px 0; font-size: 12px;
+    }
+    .switch-row label { color: var(--text-main); font-weight: 600; cursor: pointer; flex: 1; }
+    .switch-row input[type="checkbox"] { width: 16px; height: 16px; accent-color: var(--indigo); cursor: pointer; flex-shrink: 0; }
+
+    .hint-box {
+      background: var(--bg-subtle); border: 1px dashed var(--border-strong);
+      border-radius: var(--radius-sm); padding: 8px 10px; font-size: 11px;
+      color: var(--text-muted); margin-top: 8px; line-height: 1.5;
+    }
+
+    /* 4阶段步骤条与实时诊断日志 */
+    .stage-box {
+      margin-top: 10px; background: var(--bg-subtle); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 9px 10px;
+    }
+    .steps-row {
+      display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 8px;
+    }
+    .step-pill {
+      font-size: 10px; font-weight: 600; text-align: center; padding: 4px 2px;
+      border-radius: 6px; background: #e2e8f0; color: var(--text-muted);
+      transition: all 0.2s;
+    }
+    .step-pill.active { background: var(--indigo); color: #fff; }
+    .step-pill.done { background: var(--green-bg); color: #047857; border: 1px solid var(--green-border); }
+
+    .progress-meta {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11px; font-weight: 600; color: var(--text-main); margin-bottom: 4px; gap: 6px;
+    }
+    .progress-bar-bg {
+      height: 6px; background: #e2e8f0; border-radius: 999px; overflow: hidden; margin-bottom: 6px;
+    }
+    .progress-bar-fill {
+      height: 100%; width: 100%; background: linear-gradient(90deg, var(--indigo), var(--orange));
+      transition: width 0.25s ease;
+    }
+    .log-list {
+      max-height: 128px; overflow-y: auto; background: #fff; border: 1px solid var(--border);
+      border-radius: 6px; padding: 6px 8px; font-size: 11px; display: flex; flex-direction: column; gap: 4px;
+    }
+    .log-item { display: flex; gap: 6px; align-items: flex-start; line-height: 1.38; }
+    .log-time { color: var(--text-light); font-variant-numeric: tabular-nums; flex-shrink: 0; font-size: 10px; }
+    .log-text.snap { color: #b45309; font-weight: 600; }
+    .log-text.refine { color: var(--purple); font-weight: 600; }
+    .log-text.warn { color: #dc2626; font-weight: 600; }
+    .log-text.success { color: #047857; font-weight: 600; }
+
+    /* 滑块 */
+    .slider-header { display: flex; align-items: baseline; justify-content: space-between; margin: 8px 0 4px; }
+    .slider-val { font-size: 21px; font-weight: 800; color: var(--orange); font-variant-numeric: tabular-nums; }
+    .slider-unit { font-size: 12px; font-weight: 600; color: var(--text-muted); margin-left: 2px; }
+    input[type="range"] {
+      -webkit-appearance: none; appearance: none; width: 100%; height: 6px;
+      border-radius: 999px; background: #e2e8f0; outline: none; cursor: pointer;
+    }
+    input[type="range"]::-webkit-slider-thumb {
+      -webkit-appearance: none; appearance: none; width: 18px; height: 18px;
+      border-radius: 50%; background: var(--indigo); border: 3px solid #fff;
+      box-shadow: 0 2px 6px rgba(79, 70, 229, 0.4); cursor: pointer;
+    }
+    .slider-ticks {
+      display: flex; justify-content: space-between; font-size: 10.5px;
+      color: var(--text-light); margin-top: 4px;
+    }
+
+    /* 汇总 KPI */
+    .kpi-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; margin-top: 10px;
+    }
+    .kpi-box {
+      background: var(--bg-subtle); border: 1px solid var(--border);
+      border-radius: var(--radius-sm); padding: 7px 8px;
+    }
+    .kpi-label { font-size: 10px; color: var(--text-muted); font-weight: 600; }
+    .kpi-val { font-size: 14px; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; margin-top: 1px; }
+    .kpi-val.orange { color: var(--orange); }
+    .kpi-val.green { color: var(--green); }
+    .kpi-val.indigo { color: var(--indigo); }
+
+    .perf-badge {
+      font-size: 10.5px; color: var(--indigo); background: var(--indigo-bg);
+      border: 1px solid var(--indigo-border); padding: 2px 7px; border-radius: 999px;
+      font-weight: 600; font-variant-numeric: tabular-nums;
+    }
+
+    /* ================= 右侧上下分栏 ================= */
+    .main-stage {
+      flex: 1;
+      height: 100%;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      min-width: 0;
+      position: relative;
+      z-index: 1;
+    }
+
+    /* 上方主地图视口：严格 isolation: isolate 困住高德内部水印与控件 */
+    .map-viewport {
+      height: 56%;
+      min-height: 240px;
+      position: relative;
+      z-index: 1;
+      isolation: isolate;
+      background: #e2e8f0;
+      border-bottom: 1px solid var(--border-strong);
+      overflow: hidden;
+    }
+
+    #demo-map-wrap, #map-container {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 1;
+      isolation: isolate;
+      overflow: hidden;
+    }
+    #map-container { display: none; }
+    #map-container.active { display: block; }
+    #demo-map-wrap.hidden { display: none; }
+    #demo-map-wrap {
+      background: radial-gradient(circle at 40% 35%, #f8fafc 0%, #e2e8f0 100%);
+    }
+    #demo-svg { width: 100%; height: 100%; display: block; }
+
+    /* 地图顶部悬浮状态条与图例 */
+    .map-float-status {
+      position: absolute; top: 12px; left: 14px; z-index: 20;
+      background: rgba(255, 255, 255, 0.94); backdrop-filter: blur(8px);
+      border: 1px solid var(--border); border-radius: 999px;
+      padding: 6px 13px; box-shadow: var(--shadow-md);
+      display: flex; align-items: center; gap: 8px; font-size: 11.5px; font-weight: 600;
+      max-width: calc(100% - 28px);
+    }
+    .map-status-ellipsis { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+
+    .map-legend {
+      position: absolute; top: 12px; right: 14px; z-index: 20;
+      background: rgba(255, 255, 255, 0.93); backdrop-filter: blur(8px);
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 6px 10px; display: flex; gap: 10px; align-items: center;
+      font-size: 11px; box-shadow: var(--shadow-sm);
+    }
+    .legend-item { display: flex; align-items: center; gap: 4px; white-space: nowrap; }
+    .legend-line { width: 14px; height: 4px; border-radius: 2px; }
+
+    .map-fit-btn {
+      position: absolute; bottom: 12px; right: 14px; z-index: 20;
+      background: rgba(255, 255, 255, 0.95); border: 1px solid var(--border-strong);
+      border-radius: var(--radius-sm); padding: 6px 10px; font-size: 11.5px;
+      font-weight: 600; cursor: pointer; box-shadow: var(--shadow-sm);
+    }
+    .map-fit-btn:hover { background: #fff; color: var(--indigo); }
+
+    .map-tooltip {
+      position: absolute; z-index: 25; pointer-events: none;
+      background: rgba(15, 23, 42, 0.94); color: #fff;
+      border-radius: var(--radius-sm); padding: 8px 11px; font-size: 11.5px;
+      box-shadow: var(--shadow-lg); display: none; max-width: 270px; line-height: 1.5;
+    }
+    .map-tooltip.active { display: block; }
+
+    /* 下方多标签分析与路书区 (z-index: 1000 始终高于地图层) */
+    .bottom-workspace {
+      height: 44%;
+      background: var(--bg-panel);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+      position: relative;
+      z-index: 1000;
+    }
+    .ws-tabs {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 0 12px; border-bottom: 1px solid var(--border);
+      background: var(--bg-subtle); flex-shrink: 0; overflow-x: auto;
+    }
+    .ws-tab-group { display: flex; gap: 4px; flex-shrink: 0; }
+    .ws-tab {
+      padding: 9px 12px; background: none; border: none;
+      border-bottom: 2.5px solid transparent; font-size: 12px;
+      font-weight: 700; color: var(--text-muted); cursor: pointer; white-space: nowrap;
+    }
+    .ws-tab.active { color: var(--indigo); border-bottom-color: var(--indigo); background: #fff; }
+    .ws-body {
+      flex: 1; overflow-y: auto; -webkit-overflow-scrolling: touch; padding: 12px 14px;
+    }
+    .ws-body::-webkit-scrollbar { width: 6px; }
+    .ws-body::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+
+    /* Tab 1: 帕累托曲线 + 5档方案 */
+    .tab1-grid {
+      display: grid; grid-template-columns: 1.05fr 1.35fr; gap: 14px; height: 100%;
+    }
+    .pareto-card {
+      border: 1px solid var(--border); border-radius: var(--radius-sm);
+      padding: 8px 10px; background: #fff; display: flex; flex-direction: column;
+    }
+    .pareto-head {
+      display: flex; justify-content: space-between; align-items: center;
+      font-size: 11.5px; font-weight: 700; margin-bottom: 4px; gap: 6px;
+    }
+    #pareto-svg { width: 100%; flex: 1; min-height: 145px; display: block; }
+
+    .table-wrap { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+    .data-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .data-table th {
+      text-align: left; padding: 6px 8px; color: var(--text-muted);
+      font-weight: 600; border-bottom: 1px solid var(--border);
+      background: var(--bg-subtle); white-space: nowrap; position: sticky; top: 0; z-index: 2;
+    }
+    .data-table td {
+      padding: 7px 8px; border-bottom: 1px solid #f1f5f9;
+      font-variant-numeric: tabular-nums; white-space: nowrap;
+    }
+    .data-table tbody tr { cursor: pointer; transition: background 0.12s; }
+    .data-table tbody tr:hover { background: var(--bg-subtle); }
+    .data-table tbody tr.active-row { background: var(--indigo-bg); font-weight: 700; }
+
+    /* 节点吸附类型与策略标签 */
+    .tag {
+      display: inline-flex; align-items: center; padding: 1.5px 6px;
+      border-radius: 999px; font-size: 10px; font-weight: 700; white-space: nowrap;
+    }
+    .tag-fast { background: var(--orange-bg); color: #c2410c; border: 1px solid var(--orange-border); }
+    .tag-cheap { background: var(--green-bg); color: #047857; border: 1px solid var(--green-border); }
+    .tag-refine { background: var(--purple-bg); color: var(--purple); border: 1px solid #ddd6fe; }
+    .tag-roi { background: var(--indigo-bg); color: var(--indigo); }
+    .tag-toll { background: var(--amber-bg); color: #b45309; border: 1px solid var(--amber-border); }
+    .tag-exit { background: var(--blue-bg); color: #1d4ed8; border: 1px solid var(--blue-border); }
+    .tag-town { background: var(--green-bg); color: #047857; border: 1px solid var(--green-border); }
+    .tag-endpoint { background: #f1f5f9; color: #475569; border: 1px solid #cbd5e1; }
+
+    /* Tab 2: 分段明细开关 */
+    .toggle-pill {
+      display: inline-flex; border: 1px solid var(--border-strong); border-radius: 6px; overflow: hidden;
+    }
+    .toggle-pill button {
+      border: none; padding: 4px 9px; font-size: 11px; font-weight: 700;
+      cursor: pointer; background: #fff; color: var(--text-muted);
+    }
+    .toggle-pill button.act-fast { background: var(--orange); color: #fff; }
+    .toggle-pill button.act-cheap { background: var(--green); color: #fff; }
+
+    /* Tab 3: 合并路书 */
+    .roadbook-toolbar {
+      display: flex; justify-content: space-between; align-items: center;
+      margin-bottom: 10px; gap: 8px; flex-wrap: wrap;
+    }
+    .roadbook-grid {
+      display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px;
+    }
+    .leg-card {
+      border: 1px solid var(--border); border-left: 4px solid var(--green);
+      border-radius: var(--radius-sm); padding: 10px 12px; background: var(--bg-subtle);
+      display: flex; flex-direction: column; gap: 6px;
+    }
+    .leg-card.fast { border-left-color: var(--orange); background: #fffaf5; }
+    .leg-head { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+    .leg-actions { display: flex; gap: 6px; margin-top: 2px; }
+    .nav-btn {
+      flex: 1; text-align: center; text-decoration: none; padding: 6px 8px;
+      border-radius: 6px; font-size: 11.5px; font-weight: 600;
+      background: var(--indigo); color: #fff;
+    }
+    .nav-btn:hover { background: var(--indigo-dark); }
+    .nav-btn.sec { background: #fff; color: var(--text-main); border: 1px solid var(--border-strong); }
+
+    /* Toast */
+    .toast-container {
+      position: fixed; top: 14px; right: 14px; z-index: 3000;
+      display: flex; flex-direction: column; gap: 8px; pointer-events: none;
+    }
+    .toast {
+      background: #0f172a; color: #fff; padding: 9px 14px; border-radius: var(--radius-sm);
+      font-size: 12.5px; box-shadow: var(--shadow-lg); max-width: 340px;
+    }
+    .toast.success { background: #047857; }
+    .toast.error { background: #b91c1c; }
+
+    @media (max-width: 1024px) {
+      .mobile-toggle { display: flex; }
+      .sidebar-close-btn { display: inline-flex; }
+      .sidebar {
+        position: fixed;
+        left: 0; top: 0; bottom: 0;
+        width: 90vw;
+        max-width: 390px;
+        min-width: 0;
+        transform: translateX(-100%);
+      }
+      .sidebar.open { transform: translateX(0); }
+      .map-float-status { left: 60px; max-width: calc(100% - 72px); }
+      .map-legend { top: 54px; right: 12px; padding: 4px 8px; gap: 7px; font-size: 10.5px; }
+      .tab1-grid { grid-template-columns: 1fr; }
+      #ws-perf-tip { display: none; }
+    }
+  </style>
+</head>
+<body>
+  <div class="toast-container" id="toast-container"></div>
+  <div class="mobile-backdrop" id="mobile-backdrop"></div>
+  <button class="mobile-toggle" id="mobile-toggle" title="展开/收起控制面板">☰</button>
+
+  <div class="app-shell">
+    <!-- ================= 左侧控制与寻优面板 (z-index: 2000) ================= -->
+    <aside class="sidebar" id="sidebar">
+      <div class="sidebar-header">
+        <div class="brand">
+          <div class="brand-icon">站</div>
+          <div style="min-width:0;">
+            <div class="brand-title">长途混跑规划器 Pro</div>
+            <div class="brand-sub">收费站强制吸附 · 帕累托剪枝 DP</div>
+          </div>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span class="mode-badge demo" id="mode-badge">
+            <span class="mode-dot"></span>
+            <span id="mode-badge-text">演示模式</span>
+          </span>
+          <button class="sidebar-close-btn" id="sidebar-close-btn" title="收起面板">✕</button>
+        </div>
+      </div>
+
+      <div class="sidebar-scroll">
+        <!-- 1. 高德 JS API 2.0 接入配置 -->
+        <section class="card">
+          <div class="card-header" style="margin-bottom:0;">
+            <div class="card-title">🔑 高德 JS API 2.0 配置</div>
+            <button class="collapse-btn" id="toggle-api-btn">展开配置 ▾</button>
+          </div>
+          <div id="api-config-body" style="display:none; margin-top:9px;">
+            <div class="form-grid">
+              <div class="form-group full">
+                <label class="form-label">Web 端 JS API Key</label>
+                <input class="input" id="amap-key" placeholder="输入高德 Web端 JS API Key" />
+              </div>
+              <div class="form-group full">
+                <label class="form-label">安全密钥 (securityJsCode)</label>
+                <input class="input" id="amap-secret" type="password" placeholder="输入对应安全密钥" />
+              </div>
+            </div>
+            <div class="btn-row">
+              <button class="btn btn-primary" id="load-amap-btn">保存并加载高德</button>
+              <button class="btn btn-outline" id="switch-demo-btn">切回演示模式</button>
+            </div>
+            <div class="hint-box">
+              配置仅保存在本地浏览器 <code>localStorage</code>。真实模式下将自动加载 <code>AMap.PlaceSearch</code>，把所有初分点与二分点强制吸附到真实收费站/出入口/乡镇路，杜绝高速主线悬空切点。
+            </div>
+          </div>
+        </section>
+
+        <!-- 2. 起终点与分段模式切换 -->
+        <section class="card">
+          <div class="card-header">
+            <div class="card-title">🧭 行程与收费站吸附策略</div>
+            <button class="collapse-btn" id="toggle-adv-btn">高级参数 ▾</button>
+          </div>
+          <div class="form-grid">
+            <div class="form-group">
+              <label class="form-label">起点</label>
+              <input class="input" id="origin-input" value="石屏县" />
+            </div>
+            <div class="form-group">
+              <label class="form-label">终点</label>
+              <input class="input" id="dest-input" value="崇州市" />
+            </div>
+            <div class="form-group full">
+              <label class="form-label">分段模式</label>
+              <div class="seg-control" id="seg-mode-tabs">
+                <button class="seg-btn active" data-segmode="auto">自动自适应 (推荐)</button>
+                <button class="seg-btn" data-segmode="manual">手动指定段数</button>
+              </div>
+            </div>
+            <div class="form-group full" id="manual-seg-wrap" style="display:none;">
+              <label class="form-label">
+                <span>手动指定分段数（仍执行收费站吸附）</span>
+                <strong id="manual-seg-label" style="color:var(--indigo);">6 段</strong>
+              </label>
+              <input type="range" id="manual-seg-slider" min="3" max="16" value="6" />
+              <div class="slider-ticks"><span>3段</span><span>9段</span><span>16段</span></div>
+            </div>
+          </div>
+
+          <!-- 可折叠高级参数 -->
+          <div id="adv-config-body" style="display:none; margin-top:8px; padding-top:8px; border-top:1px dashed var(--border);">
+            <div class="switch-row">
+              <label for="chk-refine">高绕行瓶颈段自动二分细化</label>
+              <input type="checkbox" id="chk-refine" checked />
+            </div>
+            <div class="form-grid" style="margin-top:4px;">
+              <div class="form-group">
+                <label class="form-label">最小细分段长 (km)</label>
+                <input class="input" id="cfg-min-len" type="number" min="60" max="400" value="140" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">最大细分预算 (段)</label>
+                <input class="input" id="cfg-max-refine" type="number" min="1" max="12" value="4" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">绕行率触发 (%)</label>
+                <input class="input" id="cfg-detour-pct" type="number" min="5" max="100" value="15" />
+              </div>
+              <div class="form-group">
+                <label class="form-label">耗时差触发 (分钟)</label>
+                <input class="input" id="cfg-time-diff" type="number" min="15" max="180" value="40" />
+              </div>
+              <div class="form-group full">
+                <label class="form-label">
+                  <span>收费站 POI 吸附搜索半径 (km)</span>
+                  <strong id="snap-radius-label" style="color:var(--amber);">12 km</strong>
+                </label>
+                <input type="range" id="cfg-snap-radius" min="5" max="25" value="12" />
+                <div class="slider-ticks"><span>5km</span><span>12km(推荐)</span><span>25km</span></div>
+              </div>
+            </div>
+            <div class="switch-row" style="margin-top:6px;">
+              <label for="chk-fuel">开启油费差修正 (元/km)</label>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <input class="input" id="cfg-fuel-rate" type="number" step="0.05" value="0.45" style="width:68px;padding:4px 6px;" />
+                <input type="checkbox" id="chk-fuel" checked />
+              </div>
+            </div>
+          </div>
+
+          <div class="btn-row">
+            <button class="btn btn-primary" id="plan-btn">🚀 开始智能规划</button>
+            <button class="btn btn-outline btn-sm" id="skip-anim-btn" style="display:none;">跳过动画</button>
+            <button class="btn btn-danger btn-sm" id="cancel-btn" style="display:none;">中止</button>
+          </div>
+
+          <!-- 4阶段步骤条 + 实时诊断日志 -->
+          <div class="stage-box">
+            <div class="steps-row" id="steps-row">
+              <div class="step-pill done" data-step="1">① 初分吸附</div>
+              <div class="step-pill done" data-step="2">② 双策略探路</div>
+              <div class="step-pill done" data-step="3">③ 二分细化</div>
+              <div class="step-pill done" data-step="4">④ 帕累托寻优</div>
+            </div>
+            <div class="progress-meta">
+              <span id="prog-text">石屏县 → 崇州市 · 5 段 → 8 段</span>
+              <button class="collapse-btn" id="toggle-log-btn" style="padding:0 4px;">诊断日志 ▾</button>
+            </div>
+            <div class="progress-bar-bg">
+              <div class="progress-bar-fill" id="prog-fill" style="width:100%;"></div>
+            </div>
+            <div class="log-list" id="log-list"></div>
+          </div>
+        </section>
+
+        <!-- 3. 交互寻优滑块与汇总 KPI -->
+        <section class="card">
+          <div class="card-header">
+            <div class="card-title">🎚️ 帕累托实时寻优</div>
+            <span class="perf-badge" id="dp-perf-badge">DP 就绪</span>
+          </div>
+
+          <div class="seg-control three" id="opt-mode-tabs">
+            <button class="seg-btn active" data-opt="toll">高速费上限</button>
+            <button class="seg-btn" data-opt="ratio">高速里程占比</button>
+            <button class="seg-btn" data-opt="roi">买时间单价</button>
+          </div>
+
+          <div class="slider-header">
+            <span id="slider-desc" style="font-size:11.5px; color:var(--text-muted); font-weight:600;">过路费预算上限</span>
+            <div>
+              <span class="slider-val" id="opt-slider-val">300</span>
+              <span class="slider-unit" id="opt-slider-unit">元</span>
+            </div>
+          </div>
+          <input type="range" id="opt-slider" min="0" max="700" step="10" value="300" />
+          <div class="slider-ticks">
+            <span id="tick-min">¥0</span>
+            <span id="tick-mid">¥350</span>
+            <span id="tick-max">¥700</span>
+          </div>
+
+          <div class="kpi-grid">
+            <div class="kpi-box">
+              <div class="kpi-label">总里程</div>
+              <div class="kpi-val" id="kpi-dist">-- km</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">预计总耗时</div>
+              <div class="kpi-val" id="kpi-time">--</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">预计高速费</div>
+              <div class="kpi-val orange" id="kpi-toll">¥--</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">高速占比</div>
+              <div class="kpi-val indigo" id="kpi-ratio">--%</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">比全高速省钱</div>
+              <div class="kpi-val green" id="kpi-save-toll">¥--</div>
+            </div>
+            <div class="kpi-box">
+              <div class="kpi-label">买时间效率</div>
+              <div class="kpi-val indigo" id="kpi-eff">--元/h</div>
+            </div>
+          </div>
+        </section>
+      </div>
+    </aside>
+
+    <!-- ================= 右侧上下分栏 ================= -->
+    <main class="main-stage">
+      <!-- 上方主地图视口 (isolation: isolate 隔离高德水印) -->
+      <div class="map-viewport">
+        <div class="map-float-status">
+          <span style="color:var(--indigo);">●</span>
+          <span class="map-status-ellipsis" id="map-status-text">石屏县 → 崇州市 · 全部切点已吸附至真实收费站/出入口</span>
+        </div>
+
+        <div class="map-legend">
+          <div class="legend-item"><span class="legend-line" style="background:var(--orange);"></span><span>高速</span></div>
+          <div class="legend-item"><span class="legend-line" style="background:var(--green);"></span><span>国道</span></div>
+          <div class="legend-item"><span style="color:var(--amber);font-weight:800;">●</span><span>收费站</span></div>
+        </div>
+
+        <button class="map-fit-btn" id="map-fit-btn">⌖ 自适应视野</button>
+
+        <!-- 演示模式交互 SVG 路线图 -->
+        <div id="demo-map-wrap">
+          <svg id="demo-svg" viewBox="0 0 1000 500" preserveAspectRatio="xMidYMid meet"></svg>
+          <div class="map-tooltip" id="map-tooltip"></div>
+        </div>
+
+        <!-- 高德真实矢量地图容器 -->
+        <div id="map-container"></div>
+      </div>
+
+      <!-- 下方多标签分析与路书区 (z-index: 1000) -->
+      <section class="bottom-workspace">
+        <div class="ws-tabs">
+          <div class="ws-tab-group" id="ws-tab-group">
+            <button class="ws-tab active" data-wstab="pareto">📈 帕累托前沿 & 5档方案</button>
+            <button class="ws-tab" data-wstab="segments">🧩 分段明细与微调 (<span id="badge-seg-cnt">8</span>)</button>
+            <button class="ws-tab" data-wstab="roadbook">📱 合并导航路书 (<span id="badge-leg-cnt">--</span>)</button>
+          </div>
+          <span style="font-size:11px; color:var(--text-muted);" id="ws-perf-tip">点击散点或表格行秒切方案</span>
+        </div>
+
+        <div class="ws-body">
+          <!-- Tab 1: 帕累托前沿曲线 & 5档优选方案 -->
+          <div id="panel-pareto" class="tab1-grid">
+            <div class="pareto-card">
+              <div class="pareto-head">
+                <span>帕累托最优前沿 (高速费 ¥ vs 总耗时 h)</span>
+                <span class="tag tag-roi" id="pareto-accel-tag">2^8 → 24 前沿点</span>
+              </div>
+              <svg id="pareto-svg" viewBox="0 0 420 175"></svg>
+            </div>
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>优选方案</th>
+                    <th>总里程</th>
+                    <th>高速费</th>
+                    <th>总耗时</th>
+                    <th>高速占比</th>
+                    <th>操作</th>
+                  </tr>
+                </thead>
+                <tbody id="compare-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Tab 2: 分段明细与手动微调 -->
+          <div id="panel-segments" style="display:none;">
+            <div class="table-wrap">
+              <table class="data-table">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>路段起止（已吸附真实出入口）</th>
+                    <th>高速方案 (km / h / ¥)</th>
+                    <th>国道方案 (km / h / ¥)</th>
+                    <th>买时间单价</th>
+                    <th>策略微调</th>
+                  </tr>
+                </thead>
+                <tbody id="segments-tbody"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <!-- Tab 3: 合并导航路书 -->
+          <div id="panel-roadbook" style="display:none;">
+            <div class="roadbook-toolbar">
+              <span style="font-size:12px; color:var(--text-muted);" id="roadbook-summary">已自动合并相邻同策略路段，所有起终点均为可下道收费站/普通道路</span>
+              <div style="display:flex; gap:8px;">
+                <button class="btn btn-outline btn-sm" id="copy-roadbook-btn">📋 复制路书</button>
+                <button class="btn btn-primary btn-sm" id="download-roadbook-btn">⬇️ 导出 TXT 路书</button>
+              </div>
+            </div>
+            <div class="roadbook-grid" id="roadbook-grid"></div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script>
+    /**
+     * =========================================================================
+     * 一、内置拟真演示数据：云南石屏县 → 四川崇州市（真实收费站吸附示范）
+     * 5 个初始大段 + 3 处山区/峡谷动态二分细化（全部吸附至真实收费站/出入口）
+     * =========================================================================
+     */
+    const DEMO_NODES = {
+      shiping:   { name: '石屏县', lng: 102.4959, lat: 23.7055, snapType: 'endpoint', poiId: 'ep_start', offsetKm: 0 },
+      tonghai:   { name: '通海北收费站', lng: 102.7621, lat: 24.1325, snapType: 'toll', poiId: 'poi_tonghai', offsetKm: 1.8 },
+      chengjiang:{ name: '澄江收费站', lng: 102.9125, lat: 24.6642, snapType: 'toll', poiId: 'poi_chengjiang', offsetKm: 2.3 },
+      xundian:   { name: '寻甸收费站', lng: 103.2612, lat: 25.5528, snapType: 'toll', poiId: 'poi_xundian', offsetKm: 1.5 },
+      daibu:     { name: '待补收费站', lng: 103.1684, lat: 26.1782, snapType: 'toll', poiId: 'poi_daibu', offsetKm: 2.1 },
+      huize:     { name: '会泽收费站', lng: 103.3041, lat: 26.4185, snapType: 'toll', poiId: 'poi_huize', offsetKm: 1.2 },
+      daguan:    { name: '大关收费站', lng: 103.8922, lat: 27.7458, snapType: 'toll', poiId: 'poi_daguan', offsetKm: 3.1 },
+      yanjin:    { name: '盐津北收费站', lng: 104.2285, lat: 28.1124, snapType: 'toll', poiId: 'poi_yanjin', offsetKm: 2.6 },
+      yibin:     { name: '宜宾西收费站', lng: 104.5812, lat: 28.7651, snapType: 'toll', poiId: 'poi_yibin', offsetKm: 1.9 },
+      jiajiang:  { name: '夹江收费站', lng: 103.5742, lat: 29.7421, snapType: 'toll', poiId: 'poi_jiajiang', offsetKm: 1.4 },
+      chongzhou: { name: '崇州市', lng: 103.6730, lat: 30.6301, snapType: 'endpoint', poiId: 'ep_end', offsetKm: 0 }
+    };
+
+    const DEMO_BASE_5 = [
+      {
+        fromNode: DEMO_NODES.shiping, toNode: DEMO_NODES.chengjiang,
+        fast:  { distance: 185000, time: 7560,  tolls: 96,  toll_distance: 174000, path: [[102.4959,23.7055],[102.7621,24.1325],[102.9125,24.6642]] },
+        cheap: { distance: 204000, time: 11280, tolls: 0,   toll_distance: 0,      path: [[102.4959,23.7055],[102.6810,24.1650],[102.9125,24.6642]] },
+        refineSplit: {
+          midNode: DEMO_NODES.tonghai,
+          sub1: {
+            fromNode: DEMO_NODES.shiping, toNode: DEMO_NODES.tonghai,
+            fast:  { distance: 98000,  time: 3960, tolls: 48, toll_distance: 92000, path: [[102.4959,23.7055],[102.6310,23.9120],[102.7621,24.1325]] },
+            cheap: { distance: 112000, time: 6420, tolls: 0,  toll_distance: 0,     path: [[102.4959,23.7055],[102.5820,23.9650],[102.7621,24.1325]] }
+          },
+          sub2: {
+            fromNode: DEMO_NODES.tonghai, toNode: DEMO_NODES.chengjiang,
+            fast:  { distance: 87000,  time: 3600, tolls: 48, toll_distance: 82000, path: [[102.7621,24.1325],[102.8420,24.4120],[102.9125,24.6642]] },
+            cheap: { distance: 92000,  time: 4860, tolls: 0,  toll_distance: 0,     path: [[102.7621,24.1325],[102.8850,24.3950],[102.9125,24.6642]] }
+          }
+        }
+      },
+      {
+        fromNode: DEMO_NODES.chengjiang, toNode: DEMO_NODES.huize,
+        fast:  { distance: 232000, time: 9480,  tolls: 138, toll_distance: 221000, path: [[102.9125,24.6642],[103.1684,26.1782],[103.3041,26.4185]] },
+        cheap: { distance: 274000, time: 16200, tolls: 0,   toll_distance: 0,      path: [[102.9125,24.6642],[103.0520,25.6500],[103.3041,26.4185]] },
+        refineSplit: {
+          midNode: DEMO_NODES.daibu,
+          sub1: {
+            fromNode: DEMO_NODES.chengjiang, toNode: DEMO_NODES.daibu,
+            fast:  { distance: 174000, time: 7140,  tolls: 98, toll_distance: 165000, path: [[102.9125,24.6642],[103.0910,25.4420],[103.1684,26.1782]] },
+            cheap: { distance: 192000, time: 10920, tolls: 0,  toll_distance: 0,      path: [[102.9125,24.6642],[103.0120,25.4120],[103.1684,26.1782]] }
+          },
+          sub2: {
+            fromNode: DEMO_NODES.daibu, toNode: DEMO_NODES.huize,
+            fast:  { distance: 58000,  time: 2340, tolls: 40, toll_distance: 56000, path: [[103.1684,26.1782],[103.2410,26.3010],[103.3041,26.4185]] },
+            cheap: { distance: 82000,  time: 5280, tolls: 0,  toll_distance: 0,     path: [[103.1684,26.1782],[103.1950,26.3320],[103.3041,26.4185]] }
+          }
+        }
+      },
+      {
+        fromNode: DEMO_NODES.huize, toNode: DEMO_NODES.yanjin,
+        fast:  { distance: 256000, time: 10560, tolls: 186, toll_distance: 248000, path: [[103.3041,26.4185],[103.8922,27.7458],[104.2285,28.1124]] },
+        cheap: { distance: 318000, time: 19620, tolls: 0,   toll_distance: 0,      path: [[103.3041,26.4185],[103.6520,27.4250],[104.2285,28.1124]] },
+        refineSplit: {
+          midNode: DEMO_NODES.daguan,
+          sub1: {
+            fromNode: DEMO_NODES.huize, toNode: DEMO_NODES.daguan,
+            fast:  { distance: 168000, time: 6900,  tolls: 112, toll_distance: 162000, path: [[103.3041,26.4185],[103.6210,27.0850],[103.8922,27.7458]] },
+            cheap: { distance: 196000, time: 11880, tolls: 0,   toll_distance: 0,      path: [[103.3041,26.4185],[103.5240,27.1420],[103.8922,27.7458]] }
+          },
+          sub2: {
+            fromNode: DEMO_NODES.daguan, toNode: DEMO_NODES.yanjin,
+            fast:  { distance: 88000,  time: 3660, tolls: 74, toll_distance: 86000, path: [[103.8922,27.7458],[104.0620,27.9350],[104.2285,28.1124]] },
+            cheap: { distance: 122000, time: 7740, tolls: 0,  toll_distance: 0,     path: [[103.8922,27.7458],[104.0120,27.9920],[104.2285,28.1124]] }
+          }
+        }
+      },
+      {
+        fromNode: DEMO_NODES.yanjin, toNode: DEMO_NODES.jiajiang,
+        fast:  { distance: 268000, time: 10680, tolls: 142, toll_distance: 256000, path: [[104.2285,28.1124],[104.5812,28.7651],[103.5742,29.7421]] },
+        cheap: { distance: 284000, time: 15120, tolls: 0,   toll_distance: 0,      path: [[104.2285,28.1124],[104.3210,28.9120],[103.5742,29.7421]] }
+      },
+      {
+        fromNode: DEMO_NODES.jiajiang, toNode: DEMO_NODES.chongzhou,
+        fast:  { distance: 112000, time: 4560, tolls: 52, toll_distance: 105000, path: [[103.5742,29.7421],[103.6210,30.1850],[103.6730,30.6301]] },
+        cheap: { distance: 118000, time: 6180, tolls: 0,  toll_distance: 0,      path: [[103.5742,29.7421],[103.7120,30.1620],[103.6730,30.6301]] }
+      }
+    ];
+
+    /**
+     * =========================================================================
+     * 二、全局状态与工具函数
+     * =========================================================================
+     */
+    const state = {
+      isLiveMode: false,
+      amapLoaded: false,
+      map: null,
+      amapOverlays: { polylines: [], altLines: [], markers: [] },
+      segMode: 'auto',
+      optMode: 'toll',
+      sliderValue: 260,
+      originName: '石屏县',
+      destName: '崇州市',
+      segments: [],
+      paretoToll: [],
+      paretoRatio: [],
+      benchmarks: [],
+      fullFast: null,
+      fullCheap: null,
+      currentMask: 0n,
+      dpStats: { n: 0, theoretical: '0', kept: 0, ms: 0 },
+      isRunning: false,
+      skipAnim: false,
+      cancelFlag: false
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg, type = 'info') {
+      const box = $('toast-container');
+      const el = document.createElement('div');
+      el.className = `toast ${type}`;
+      el.textContent = msg;
+      box.appendChild(el);
+      setTimeout(() => { el.style.opacity = '0'; el.style.transition = 'opacity 0.25s'; setTimeout(() => el.remove(), 260); }, 2800);
+    }
+
+    function fmtTime(sec) {
+      const mTotal = Math.round(sec / 60);
+      const h = Math.floor(mTotal / 60);
+      const m = mTotal % 60;
+      return h > 0 ? `${h}h${m > 0 ? m + 'm' : ''}` : `${m}分`;
+    }
+    function fmtKm(m) { return (m / 1000).toFixed(0); }
+    function sleep(ms) { return new Promise((r) => setTimeout(r, ms)); }
+
+    /** 计算两点球面直线距离 (km) */
+    function haversineKm(lng1, lat1, lng2, lat2) {
+      const R = 6371;
+      const dLat = (lat2 - lat1) * Math.PI / 180;
+      const dLng = (lng2 - lng1) * Math.PI / 180;
+      const a = Math.sin(dLat / 2) ** 2 + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLng / 2) ** 2;
+      return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
+    }
+
+    function clearLogs() { $('log-list').innerHTML = ''; }
+    function addLog(text, type = '') {
+      const list = $('log-list');
+      const now = new Date();
+      const ts = `${String(now.getHours()).padStart(2,'0')}:${String(now.getMinutes()).padStart(2,'0')}:${String(now.getSeconds()).padStart(2,'0')}`;
+      const row = document.createElement('div');
+      row.className = 'log-item';
+      row.innerHTML = `<span class="log-time">${ts}</span><span class="log-text ${type}">${text}</span>`;
+      list.appendChild(row);
+      list.scrollTop = list.scrollHeight;
+    }
+
+    function setStepState(activeStep, doneCount) {
+      document.querySelectorAll('#steps-row .step-pill').forEach((el) => {
+        const s = Number(el.dataset.step);
+        el.classList.remove('active', 'done');
+        if (s <= doneCount) el.classList.add('done');
+        else if (s === activeStep) el.classList.add('active');
+      });
+    }
+
+    function getFuelRate() {
+      return $('chk-fuel').checked ? (parseFloat($('cfg-fuel-rate').value) || 0.45) : 0;
+    }
+
+    function snapTypeBadgeHtml(snapType) {
+      if (snapType === 'toll') return `<span class="tag tag-toll">收费站</span>`;
+      if (snapType === 'exit') return `<span class="tag tag-exit">出入口</span>`;
+      if (snapType === 'town') return `<span class="tag tag-town">乡镇路</span>`;
+      return `<span class="tag tag-endpoint">起终点</span>`;
+    }
+
+    /**
+     * =========================================================================
+     * 三、核心算法：逐段帕累托剪枝动态规划 (BigInt 位掩码)
+     * =========================================================================
+     */
+    function computeSegmentMetrics(seg) {
+      const fuelRate = getFuelRate();
+      const extraToll = seg.fast.tolls - seg.cheap.tolls;
+      const distDiffKm = (seg.fast.distance - seg.cheap.distance) / 1000;
+      const fuelDiff = distDiffKm * fuelRate;
+      const netExtraCost = extraToll + fuelDiff;
+      const savedSec = seg.cheap.time - seg.fast.time;
+      const detourPct = seg.fast.distance > 0 ? ((seg.cheap.distance - seg.fast.distance) / seg.fast.distance) * 100 : 0;
+
+      let pricePerHour = Infinity;
+      let roiLabel = '建议国道';
+      if (savedSec <= 60) {
+        pricePerHour = Infinity;
+        roiLabel = '建议国道';
+      } else if (netExtraCost <= 0) {
+        pricePerHour = -1;
+        roiLabel = '必走高速';
+      } else {
+        pricePerHour = netExtraCost / (savedSec / 3600);
+        roiLabel = `${Math.round(pricePerHour)}元/时`;
+      }
+      return { extraToll, fuelDiff, netExtraCost, savedSec, detourPct, pricePerHour, roiLabel };
+    }
+
+    function evaluateMask(mask) {
+      let dist = 0, time = 0, tolls = 0, tollDist = 0, fastCnt = 0;
+      for (let i = 0; i < state.segments.length; i++) {
+        const isFast = (mask & (1n << BigInt(i))) !== 0n;
+        const plan = isFast ? state.segments[i].fast : state.segments[i].cheap;
+        dist += plan.distance;
+        time += plan.time;
+        tolls += plan.tolls;
+        tollDist += plan.toll_distance || 0;
+        if (isFast) fastCnt++;
+      }
+      const ratio = dist > 0 ? (tollDist / dist) * 100 : 0;
+      return { mask, dist, time, tolls, tollDist, ratio, fastCnt };
+    }
+
+    function computeParetoFrontier(segments, primaryKey) {
+      let frontier = [{ primary: 0, time: 0, mask: 0n }];
+      for (let i = 0; i < segments.length; i++) {
+        const s = segments[i];
+        const bit = 1n << BigInt(i);
+        const cP = primaryKey === 'tolls' ? s.cheap.tolls : (s.cheap.toll_distance || 0);
+        const fP = primaryKey === 'tolls' ? s.fast.tolls : (s.fast.toll_distance || 0);
+        const cT = s.cheap.time;
+        const fT = s.fast.time;
+
+        const candidates = [];
+        for (let j = 0; j < frontier.length; j++) {
+          const st = frontier[j];
+          candidates.push({ primary: st.primary + cP, time: st.time + cT, mask: st.mask });
+          candidates.push({ primary: st.primary + fP, time: st.time + fT, mask: st.mask | bit });
+        }
+
+        candidates.sort((a, b) => (a.primary - b.primary) || (a.time - b.time));
+
+        const pruned = [];
+        let minTime = Infinity;
+        for (let j = 0; j < candidates.length; j++) {
+          if (candidates[j].time < minTime) {
+            pruned.push(candidates[j]);
+            minTime = candidates[j].time;
+          }
+        }
+        frontier = pruned;
+      }
+      return frontier.map((st) => evaluateMask(st.mask));
+    }
+
+    function rebuildParetoAndBenchmarks() {
+      const t0 = performance.now();
+      state.segments.forEach((s) => { s.metrics = computeSegmentMetrics(s); });
+
+      state.paretoToll = computeParetoFrontier(state.segments, 'tolls');
+      state.paretoRatio = computeParetoFrontier(state.segments, 'toll_distance')
+        .sort((a, b) => (a.ratio - b.ratio) || (a.time - b.time));
+
+      const n = state.segments.length;
+      state.fullCheap = evaluateMask(0n);
+      state.fullFast = evaluateMask((1n << BigInt(n)) - 1n);
+
+      const pts = state.paretoToll;
+      const minT = pts[0].tolls;
+      const maxT = pts[pts.length - 1].tolls;
+      const pickByToll = (budget) => {
+        let best = pts[0];
+        for (const p of pts) {
+          if (p.tolls <= budget + 0.01) best = p;
+          else break;
+        }
+        return best;
+      };
+
+      let knee = pickByToll(minT + (maxT - minT) * 0.5);
+      if (pts.length >= 3) {
+        const p0 = pts[0], p1 = pts[pts.length - 1];
+        const dx = (p1.tolls - p0.tolls) || 1;
+        const dy = (p0.time - p1.time) || 1;
+        let bestGain = -Infinity;
+        for (const p of pts) {
+          const gain = ((p0.time - p.time) / dy) - ((p.tolls - p0.tolls) / dx);
+          if (gain > bestGain) { bestGain = gain; knee = p; }
+        }
+      }
+
+      state.benchmarks = [
+        { name: '极省模式', tag: '0%预算', combo: pts[0] },
+        { name: '偏省优选', tag: '25%预算', combo: pickByToll(minT + (maxT - minT) * 0.25) },
+        { name: '性价比均衡', tag: '帕累托拐点', combo: knee },
+        { name: '偏快优选', tag: '72%预算', combo: pickByToll(minT + (maxT - minT) * 0.72) },
+        { name: '全程高速', tag: '100%预算', combo: pts[pts.length - 1] }
+      ];
+
+      const elapsed = performance.now() - t0;
+      const theoretical = (1n << BigInt(n)).toLocaleString();
+      state.dpStats = { n, theoretical, kept: pts.length, ms: elapsed };
+
+      $('dp-perf-badge').textContent = `DP ${elapsed.toFixed(1)}ms · ${pts.length}前沿点`;
+      $('pareto-accel-tag').textContent = `2^${n} (${theoretical}) → ${pts.length} 前沿点`;
+      updateSliderBounds();
+    }
+
+    function updateSliderBounds() {
+      const slider = $('opt-slider');
+      const pts = state.paretoToll;
+      const minToll = Math.floor(pts[0].tolls / 10) * 10;
+      const maxToll = Math.ceil(pts[pts.length - 1].tolls / 10) * 10 || 100;
+
+      if (state.optMode === 'toll') {
+        slider.min = minToll; slider.max = maxToll; slider.step = 10;
+        if (state.sliderValue < minToll || state.sliderValue > maxToll) {
+          state.sliderValue = Math.round((minToll + maxToll) * 0.45 / 10) * 10;
+        }
+        slider.value = state.sliderValue;
+        $('slider-desc').textContent = '过路费预算上限（费用-时间帕累托前沿）';
+        $('opt-slider-unit').textContent = '元';
+        $('tick-min').textContent = `¥${minToll}`;
+        $('tick-mid').textContent = `¥${Math.round((minToll + maxToll) / 2)}`;
+        $('tick-max').textContent = `¥${maxToll}`;
+      } else if (state.optMode === 'ratio') {
+        slider.min = 0; slider.max = 100; slider.step = 1;
+        if (state.sliderValue > 100) state.sliderValue = 50;
+        slider.value = state.sliderValue;
+        $('slider-desc').textContent = '高速里程占比上限（里程-时间帕累托前沿）';
+        $('opt-slider-unit').textContent = '%';
+        $('tick-min').textContent = '0%'; $('tick-mid').textContent = '50%'; $('tick-max').textContent = '100%';
+      } else {
+        slider.min = 0; slider.max = 300; slider.step = 5;
+        if (state.sliderValue > 300) state.sliderValue = 80;
+        slider.value = state.sliderValue;
+        $('slider-desc').textContent = '买时间单价阈值（≤ 此值自动走高速）';
+        $('opt-slider-unit').textContent = '元/小时';
+        $('tick-min').textContent = '0元/时'; $('tick-mid').textContent = '150元/时'; $('tick-max').textContent = '300元/时';
+      }
+      $('opt-slider-val').textContent = slider.value;
+    }
+
+    function applySliderSelection() {
+      const val = Number($('opt-slider').value);
+      state.sliderValue = val;
+      $('opt-slider-val').textContent = val;
+
+      if (state.optMode === 'toll') {
+        let best = state.paretoToll[0];
+        for (const p of state.paretoToll) {
+          if (p.tolls <= val + 0.01) best = p;
+          else break;
+        }
+        state.currentMask = best.mask;
+      } else if (state.optMode === 'ratio') {
+        let best = state.paretoRatio[0];
+        for (const p of state.paretoRatio) {
+          if (p.ratio <= val + 0.01 && p.time < best.time) best = p;
+        }
+        state.currentMask = best.mask;
+      } else {
+        let mask = 0n;
+        state.segments.forEach((s, i) => {
+          const m = s.metrics;
+          if (m.savedSec > 60 && (m.netExtraCost <= 0 || m.pricePerHour <= val)) {
+            mask |= (1n << BigInt(i));
+          }
+        });
+        state.currentMask = mask;
+      }
+      renderAll();
+    }
+
+    function toggleSegmentManual(idx) {
+      state.currentMask ^= (1n << BigInt(idx));
+      renderAll();
+    }
+
+    /**
+     * =========================================================================
+     * 四、高德 JS API 2.0 真实切点强制吸附算法 (snapPointToExitOrTown)
+     * 优先级 1: 收费站 (180200) -> 优先级 2: 高速出入口 (180300|180200) -> 优先级 3: 邻近乡镇普通道路
+     * =========================================================================
+     */
+    function placeSearchNearBy(opts, keyword, lnglat, radiusMeters) {
+      return new Promise((resolve) => {
+        const ps = new AMap.PlaceSearch(opts);
+        ps.searchNearBy(keyword, lnglat, radiusMeters, (status, res) => {
+          if (status === 'complete' && res && res.poiList && res.poiList.pois && res.poiList.pois.length > 0) {
+            resolve(res.poiList.pois);
+          } else {
+            resolve([]);
+          }
+        });
+      });
+    }
+
+    function formatSmartPoiName(poi) {
+      const rawName = (poi.name || '').trim();
+      const adname = (poi.adname || '').trim();
+      if (!rawName || rawName === '收费站' || rawName === '高速出口' || rawName === '高速出入口') {
+        return adname ? `${adname}·${rawName || '收费站'}` : (rawName || '收费站');
+      }
+      return rawName;
+    }
+
+    async function snapPointToExitOrTown(rawLngLat, searchRadiusKm, isSubdivided = false) {
+      const [rawLng, rawLat] = rawLngLat;
+      const center = new AMap.LngLat(rawLng, rawLat);
+      const excludeRe = /服务区|停车区|主线|检查站/;
+
+      // 优先级 1：高速收费站 (180200)
+      const tollPois = await placeSearchNearBy(
+        { type: '180200', pageSize: 10, pageIndex: 1 },
+        '收费站',
+        center,
+        searchRadiusKm * 1000
+      );
+      await sleep(340);
+
+      const validTolls = tollPois
+        .filter((p) => p.location && !excludeRe.test(p.name || ''))
+        .map((p) => ({
+          poi: p,
+          hasTollWord: /收费站/.test(p.name || ''),
+          distKm: haversineKm(rawLng, rawLat, p.location.lng, p.location.lat)
+        }))
+        .sort((a, b) => (b.hasTollWord - a.hasTollWord) || (a.distKm - b.distKm));
+
+      if (validTolls.length > 0) {
+        const best = validTolls[0];
+        return {
+          name: formatSmartPoiName(best.poi),
+          lng: best.poi.location.lng,
+          lat: best.poi.location.lat,
+          snapType: 'toll',
+          poiId: best.poi.id || `toll_${best.poi.name}`,
+          offsetKm: Number(best.distKm.toFixed(1)),
+          isSubdivided
+        };
+      }
+
+      // 优先级 2：高速出入口 (180300|180200)
+      const exitPois = await placeSearchNearBy(
+        { type: '180300|180200', pageSize: 10, pageIndex: 1 },
+        '高速出口',
+        center,
+        Math.round(searchRadiusKm * 1.25) * 1000
+      );
+      await sleep(340);
+
+      const validExits = exitPois
+        .filter((p) => p.location && !/服务区|停车区/.test(p.name || ''))
+        .map((p) => ({
+          poi: p,
+          distKm: haversineKm(rawLng, rawLat, p.location.lng, p.location.lat)
+        }))
+        .sort((a, b) => a.distKm - b.distKm);
+
+      if (validExits.length > 0) {
+        const best = validExits[0];
+        return {
+          name: formatSmartPoiName(best.poi),
+          lng: best.poi.location.lng,
+          lat: best.poi.location.lat,
+          snapType: 'exit',
+          poiId: best.poi.id || `exit_${best.poi.name}`,
+          offsetKm: Number(best.distKm.toFixed(1)),
+          isSubdivided
+        };
+      }
+
+      // 优先级 3：邻近乡镇/普通道路兜底 (190105|190104|130105|130104)
+      const townPois = await placeSearchNearBy(
+        { type: '190105|190104|130105|130104', pageSize: 10, pageIndex: 1 },
+        '镇',
+        center,
+        Math.max(searchRadiusKm * 1.6, 18) * 1000
+      );
+      await sleep(340);
+
+      const validTowns = townPois
+        .filter((p) => p.location)
+        .map((p) => ({
+          poi: p,
+          distKm: haversineKm(rawLng, rawLat, p.location.lng, p.location.lat)
+        }))
+        .sort((a, b) => a.distKm - b.distKm);
+
+      if (validTowns.length > 0) {
+        const best = validTowns[0];
+        return {
+          name: formatSmartPoiName(best.poi),
+          lng: best.poi.location.lng,
+          lat: best.poi.location.lat,
+          snapType: 'town',
+          poiId: best.poi.id || `town_${best.poi.name}`,
+          offsetKm: Number(best.distKm.toFixed(1)),
+          isSubdivided
+        };
+      }
+
+      // 终极兜底：逆地理编码乡镇名
+      const fallbackName = await new Promise((resolve) => {
+        const geo = new AMap.Geocoder();
+        geo.getAddress([rawLng, rawLat], (status, res) => {
+          if (status === 'complete' && res.regeocode && res.regeocode.addressComponent) {
+            const ac = res.regeocode.addressComponent;
+            resolve(ac.township || ac.district || ac.city || '邻近城镇');
+          } else {
+            resolve('邻近城镇');
+          }
+        });
+      });
+      await sleep(320);
+
+      return {
+        name: fallbackName,
+        lng: rawLng,
+        lat: rawLat,
+        snapType: 'town',
+        poiId: `geo_${fallbackName}_${rawLng.toFixed(2)}`,
+        offsetKm: 0,
+        isSubdivided
+      };
+    }
+
+    /**
+     * =========================================================================
+     * 五、演示模式与真实模式规划流程
+     * =========================================================================
+     */
+    async function runDemoAdaptivePipeline(instant = false) {
+      state.isRunning = true;
+      state.skipAnim = instant;
+      state.cancelFlag = false;
+      $('plan-btn').disabled = true;
+      if (!instant) $('skip-anim-btn').style.display = 'inline-flex';
+      clearLogs();
+
+      const wait = async (ms) => { if (!state.skipAnim) await sleep(ms); };
+      state.originName = '石屏县';
+      state.destName = '崇州市';
+
+      // 阶段 1：里程初分 & 收费站吸附
+      setStepState(1, 0);
+      $('prog-fill').style.width = '20%';
+      $('prog-text').textContent = '阶段 1/4：里程初分与收费站 POI 吸附...';
+      addLog('📏 基准里程 1,053 km，按里程自适应初分为 5 个大段');
+      await wait(400);
+      addLog('📍 切点吸附：已吸附至 [澄江收费站]（偏移 2.3km）、[会泽收费站]（偏移 1.2km）、[盐津北收费站]（偏移 2.6km）、[夹江收费站]（偏移 1.4km）', 'snap');
+      await wait(450);
+
+      // 阶段 2：双策略探路
+      setStepState(2, 1);
+      $('prog-fill').style.width = '48%';
+      $('prog-text').textContent = '阶段 2/4：双策略探路 (5 段 × 2)...';
+      let currentSegs = DEMO_BASE_5.map((s) => ({
+        fromNode: s.fromNode, toNode: s.toNode,
+        fast: JSON.parse(JSON.stringify(s.fast)),
+        cheap: JSON.parse(JSON.stringify(s.cheap)),
+        isRefined: false, parentName: '', refineSplit: s.refineSplit
+      }));
+      state.segments = currentSegs;
+      rebuildParetoAndBenchmarks();
+      applySliderSelection();
+      addLog('✅ 完成 5 个初始大段双策略探路，开始检测高绕行瓶颈段...');
+      await wait(480);
+
+      // 阶段 3：瓶颈段自动二分细化 + 收费站吸附防退化
+      setStepState(3, 2);
+      const enableRefine = state.segMode === 'auto' && $('chk-refine').checked;
+      const minLenKm = Number($('cfg-min-len').value) || 140;
+      const detourTh = Number($('cfg-detour-pct').value) || 15;
+      const timeThMin = Number($('cfg-time-diff').value) || 40;
+      const maxBudget = Number($('cfg-max-refine').value) || 4;
+
+      let refinedCount = 0;
+      if (enableRefine && maxBudget > 0) {
+        const finalSegs = [];
+        for (let i = 0; i < currentSegs.length; i++) {
+          const s = currentSegs[i];
+          const m = computeSegmentMetrics(s);
+          const fastKm = s.fast.distance / 1000;
+          const timeDiffMin = m.savedSec / 60;
+          const hit = s.refineSplit && fastKm >= minLenKm && (m.detourPct >= detourTh || timeDiffMin >= timeThMin);
+
+          if (hit && refinedCount < maxBudget) {
+            refinedCount++;
+            const sp = s.refineSplit;
+            $('prog-fill').style.width = `${52 + refinedCount * 12}%`;
+            $('prog-text').textContent = `阶段 3/4：5 段 → 动态扩展至 ${5 + refinedCount} 段`;
+            addLog(`🔍 检测到 [${s.fromNode.name}→${s.toNode.name}] 绕行 +${m.detourPct.toFixed(1)}%、耗时差 +${Math.round(timeDiffMin)} 分钟，中点吸附至 [${sp.midNode.name}]（偏移 ${sp.midNode.offsetKm}km）`, 'refine');
+            await wait(520);
+
+            finalSegs.push({
+              ...JSON.parse(JSON.stringify(sp.sub1)),
+              isRefined: true, parentName: `${s.fromNode.name}→${s.toNode.name}`
+            });
+            finalSegs.push({
+              ...JSON.parse(JSON.stringify(sp.sub2)),
+              isRefined: true, parentName: `${s.fromNode.name}→${s.toNode.name}`
+            });
+          } else {
+            finalSegs.push(s);
+          }
+        }
+        state.segments = finalSegs;
+      }
+
+      // 阶段 4：帕累托剪枝寻优
+      setStepState(4, 3);
+      $('prog-fill').style.width = '100%';
+      $('prog-text').textContent = `石屏县 → 崇州市 · 5 段 → ${state.segments.length} 段（全收费站吸附）`;
+      rebuildParetoAndBenchmarks();
+      addLog(`⚡ 帕累托剪枝完成：原始组合 ${state.dpStats.theoretical} 种 → 有效前沿 ${state.dpStats.kept} 个（${state.dpStats.ms.toFixed(1)}ms）`, 'success');
+      setStepState(0, 4);
+
+      state.currentMask = state.benchmarks[2].combo.mask;
+      state.sliderValue = Math.ceil(state.benchmarks[2].combo.tolls / 10) * 10;
+      updateSliderBounds();
+      renderAll();
+      finishRunUI();
+    }
+
+    function loadAmapScript(key, secret) {
+      return new Promise((resolve, reject) => {
+        if (window.AMap && state.amapLoaded) { resolve(); return; }
+        window._AMapSecurityConfig = { securityJsCode: secret };
+        const script = document.createElement('script');
+        script.src = `https://webapi.amap.com/maps?v=2.0&key=${encodeURIComponent(key)}&plugin=AMap.Driving,AMap.Geocoder,AMap.PlaceSearch`;
+        script.async = true;
+        script.onload = () => window.AMap ? (state.amapLoaded = true, resolve()) : reject(new Error('AMap 初始化失败，请检查 Key'));
+        script.onerror = () => reject(new Error('高德 JS API 加载失败'));
+        document.head.appendChild(script);
+      });
+    }
+
+    function initRealAmap() {
+      $('demo-map-wrap').classList.add('hidden');
+      $('map-container').classList.add('active');
+      if (!state.map) {
+        state.map = new AMap.Map('map-container', { zoom: 6, center: [103.5, 27.2], mapStyle: 'amap://styles/whitesmoke' });
+      }
+      state.isLiveMode = true;
+      $('mode-badge').className = 'mode-badge live';
+      $('mode-badge-text').textContent = '高德真实 API';
+      renderAmapRoutes(true);
+    }
+
+    function geocodeAddress(addr) {
+      return new Promise((resolve, reject) => {
+        const m = addr.trim().match(/^(\d+(?:\.\d+)?)\s*,\s*(\d+(?:\.\d+)?)$/);
+        if (m) {
+          resolve({ name: addr, lng: parseFloat(m[1]), lat: parseFloat(m[2]), snapType: 'endpoint', poiId: `ep_${addr}`, offsetKm: 0 });
+          return;
+        }
+        const geo = new AMap.Geocoder();
+        geo.getLocation(addr, (status, res) => {
+          if (status === 'complete' && res.geocodes && res.geocodes.length > 0) {
+            const loc = res.geocodes[0].location;
+            resolve({ name: addr, lng: loc.lng, lat: loc.lat, snapType: 'endpoint', poiId: `ep_${addr}`, offsetKm: 0 });
+          } else {
+            reject(new Error(`地理编码失败：${addr}`));
+          }
+        });
+      });
+    }
+
+    function flattenSteps(steps, maxPts = 90) {
+      const raw = [];
+      (steps || []).forEach((st) => (st.path || []).forEach((p) => raw.push([p.lng, p.lat])));
+      if (raw.length <= maxPts) return raw;
+      const step = Math.ceil(raw.length / maxPts);
+      const out = [];
+      for (let i = 0; i < raw.length; i += step) out.push(raw[i]);
+      if (out[out.length - 1] !== raw[raw.length - 1]) out.push(raw[raw.length - 1]);
+      return out;
+    }
+
+    function driveOnce(from, to, policy) {
+      return new Promise((resolve, reject) => {
+        const driving = new AMap.Driving({ policy, extensions: 'all' });
+        driving.search(new AMap.LngLat(from.lng, from.lat), new AMap.LngLat(to.lng, to.lat), (status, res) => {
+          if (status === 'complete' && res.routes && res.routes.length > 0) {
+            const r = res.routes[0];
+            resolve({
+              distance: r.distance || 0, time: r.time || 0,
+              tolls: r.tolls || 0, toll_distance: r.tolls_distance ?? r.toll_distance ?? 0,
+              steps: r.steps || [], path: flattenSteps(r.steps, 90)
+            });
+          } else reject(new Error(typeof res === 'string' ? res : '算路失败'));
+        });
+      });
+    }
+
+    async function driveThrottled(from, to, policy) {
+      let lastErr;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        if (state.cancelFlag) throw new Error('USER_CANCELLED');
+        try {
+          const res = await driveOnce(from, to, policy);
+          await sleep(360);
+          return res;
+        } catch (err) {
+          lastErr = err;
+          await sleep(1000 * (attempt + 1));
+        }
+      }
+      throw lastErr;
+    }
+
+    async function runLiveAdaptivePipeline() {
+      const originStr = $('origin-input').value.trim();
+      const destStr = $('dest-input').value.trim();
+      if (!originStr || !destStr) { showToast('请输入起点和终点', 'error'); return; }
+
+      state.isRunning = true;
+      state.cancelFlag = false;
+      $('plan-btn').disabled = true;
+      $('cancel-btn').style.display = 'inline-flex';
+      clearLogs();
+
+      const searchRadiusKm = Number($('cfg-snap-radius').value) || 12;
+
+      try {
+        // 阶段 1：里程初分 & 收费站强制吸附 + 顺序去重
+        setStepState(1, 0);
+        $('prog-fill').style.width = '8%';
+        $('prog-text').textContent = '阶段 1/4：解析起终点并获取基准路线...';
+        const origin = await geocodeAddress(originStr);
+        await sleep(320);
+        const dest = await geocodeAddress(destStr);
+        await sleep(320);
+        const base = await driveThrottled(origin, dest, AMap.DrivingPolicy.LEAST_TIME);
+
+        const totalKm = base.distance / 1000;
+        const n0 = state.segMode === 'manual'
+          ? Number($('manual-seg-slider').value)
+          : Math.min(12, Math.max(3, Math.round(totalKm / 200)));
+
+        addLog(`📏 基准里程 ${Math.round(totalKm)} km，初分目标 ${n0} 段，开始收费站 POI 吸附（半径 ${searchRadiusKm}km）...`);
+
+        // 按里程提取原始候选点并强制吸附
+        const targetDist = base.distance / n0;
+        const rawCandidates = [];
+        let acc = 0, nextTarget = targetDist;
+        for (const st of base.steps) {
+          acc += st.distance || 0;
+          if (acc >= nextTarget && rawCandidates.length < n0 - 1) {
+            const pt = st.path && st.path.length ? st.path[st.path.length - 1] : null;
+            if (pt) {
+              rawCandidates.push([pt.lng, pt.lat]);
+              nextTarget += targetDist;
+            }
+          }
+        }
+
+        const nodes = [origin];
+        for (let i = 0; i < rawCandidates.length; i++) {
+          if (state.cancelFlag) throw new Error('USER_CANCELLED');
+          $('prog-fill').style.width = `${10 + ((i + 1) / rawCandidates.length) * 18}%`;
+          const snapped = await snapPointToExitOrTown(rawCandidates[i], searchRadiusKm, false);
+          const prev = nodes[nodes.length - 1];
+          const distPrev = haversineKm(prev.lng, prev.lat, snapped.lng, snapped.lat);
+          const distStart = haversineKm(origin.lng, origin.lat, snapped.lng, snapped.lat);
+          const distEnd = haversineKm(dest.lng, dest.lat, snapped.lng, snapped.lat);
+
+          if (snapped.poiId === prev.poiId || snapped.name === prev.name || distPrev < 35 || distStart < 35 || distEnd < 35) {
+            addLog(`🧹 去重忽略切点 [${snapped.name}]（与相邻节点/起终点重合或距离 < 35km）`, 'warn');
+          } else {
+            nodes.push(snapped);
+            const labelMap = { toll: '收费站', exit: '出入口', town: '乡镇路' };
+            addLog(`📍 初分点 ${nodes.length - 1} 吸附至 [${snapped.name}]（${labelMap[snapped.snapType]}，偏移 ${snapped.offsetKm}km）`, 'snap');
+          }
+        }
+        nodes.push(dest);
+
+        // 阶段 2：双策略探路
+        setStepState(2, 1);
+        const initSegs = [];
+        const initCount = nodes.length - 1;
+        for (let i = 0; i < initCount; i++) {
+          if (state.cancelFlag) throw new Error('USER_CANCELLED');
+          const a = nodes[i], b = nodes[i + 1];
+          $('prog-fill').style.width = `${30 + (i / initCount) * 35}%`;
+          $('prog-text').textContent = `阶段 2/4：双策略探路 (${i + 1}/${initCount})...`;
+          const fast = await driveThrottled(a, b, AMap.DrivingPolicy.LEAST_TIME);
+          const cheap = await driveThrottled(a, b, AMap.DrivingPolicy.LEAST_FEE);
+          initSegs.push({ fromNode: a, toNode: b, fast, cheap, isRefined: false });
+        }
+
+        // 阶段 3：瓶颈段自动二分细化 + 防退化校验
+        setStepState(3, 2);
+        let finalSegs = initSegs.slice();
+        const enableRefine = state.segMode === 'auto' && $('chk-refine').checked;
+        const minLenKm = Number($('cfg-min-len').value) || 140;
+        const detourTh = Number($('cfg-detour-pct').value) || 15;
+        const timeThMin = Number($('cfg-time-diff').value) || 40;
+        const maxBudget = Number($('cfg-max-refine').value) || 4;
+
+        let refinedCount = 0;
+        if (enableRefine && maxBudget > 0) {
+          const candidates = initSegs.map((s, idx) => {
+            const m = computeSegmentMetrics(s);
+            const km = s.fast.distance / 1000;
+            const tMin = m.savedSec / 60;
+            const hit = km >= minLenKm && (m.detourPct >= detourTh || tMin >= timeThMin);
+            return { idx, s, m, km, tMin, hit, score: m.detourPct + tMin / 2 };
+          }).filter(c => c.hit).sort((a, b) => b.score - a.score).slice(0, maxBudget);
+
+          const splitMap = new Map();
+          for (const c of candidates) {
+            if (state.cancelFlag) throw new Error('USER_CANCELLED');
+            const path = c.s.fast.path;
+            if (!path || path.length < 4) continue;
+            const midRaw = path[Math.floor(path.length / 2)];
+            const midNode = await snapPointToExitOrTown(midRaw, searchRadiusKm, true);
+
+            const A = c.s.fromNode, B = c.s.toNode;
+            const dAM = haversineKm(A.lng, A.lat, midNode.lng, midNode.lat);
+            const dMB = haversineKm(midNode.lng, midNode.lat, B.lng, B.lat);
+            const sameAsEnd = midNode.poiId === A.poiId || midNode.poiId === B.poiId || midNode.name === A.name || midNode.name === B.name;
+
+            if (sameAsEnd || dAM < 25 || dMB < 25) {
+              addLog(`⏭️ 跳过细分 [${A.name} → ${B.name}]：中点附近无独立可下道收费站（与端点重合或过近）`, 'warn');
+              continue;
+            }
+
+            addLog(`🔍 细分 [${A.name} → ${B.name}]：中点吸附至 [${midNode.name}]（偏移 ${midNode.offsetKm}km），补发双策略探路`, 'refine');
+            try {
+              const f1 = await driveThrottled(A, midNode, AMap.DrivingPolicy.LEAST_TIME);
+              const ch1 = await driveThrottled(A, midNode, AMap.DrivingPolicy.LEAST_FEE);
+              const f2 = await driveThrottled(midNode, B, AMap.DrivingPolicy.LEAST_TIME);
+              const ch2 = await driveThrottled(midNode, B, AMap.DrivingPolicy.LEAST_FEE);
+              refinedCount++;
+              splitMap.set(c.idx, [
+                { fromNode: A, toNode: midNode, fast: f1, cheap: ch1, isRefined: true, parentName: `${A.name}→${B.name}` },
+                { fromNode: midNode, toNode: B, fast: f2, cheap: ch2, isRefined: true, parentName: `${A.name}→${B.name}` }
+              ]);
+            } catch (e) {
+              addLog(`⚠️ 细分 [${A.name}→${B.name}] 探测失败，保留原父段`, 'warn');
+            }
+          }
+
+          finalSegs = [];
+          initSegs.forEach((s, idx) => {
+            if (splitMap.has(idx)) finalSegs.push(...splitMap.get(idx));
+            else finalSegs.push(s);
+          });
+        }
+
+        // 阶段 4：帕累托剪枝寻优
+        setStepState(4, 3);
+        state.originName = origin.name;
+        state.destName = dest.name;
+        state.segments = finalSegs;
+        rebuildParetoAndBenchmarks();
+        $('prog-fill').style.width = '100%';
+        $('prog-text').textContent = `${origin.name} → ${dest.name} · ${initCount} 段 → ${finalSegs.length} 段`;
+        addLog(`⚡ 帕累托剪枝完成：原始组合 ${state.dpStats.theoretical} 种 → 有效前沿 ${state.dpStats.kept} 个（${state.dpStats.ms.toFixed(1)}ms）`, 'success');
+        setStepState(0, 4);
+
+        state.currentMask = state.benchmarks[2].combo.mask;
+        state.sliderValue = Math.ceil(state.benchmarks[2].combo.tolls / 10) * 10;
+        updateSliderBounds();
+        renderAll();
+        renderAmapRoutes(true);
+        showToast(`规划完成！共 ${finalSegs.length} 段，全部切点已吸附至真实出入口`, 'success');
+      } catch (err) {
+        showToast(err.message === 'USER_CANCELLED' ? '已中止探测' : `探测失败：${err.message}`, 'error');
+      } finally {
+        finishRunUI();
+      }
+    }
+
+    function finishRunUI() {
+      state.isRunning = false;
+      $('plan-btn').disabled = false;
+      $('skip-anim-btn').style.display = 'none';
+      $('cancel-btn').style.display = 'none';
+    }
+
+    /**
+     * =========================================================================
+     * 六、界面与双引擎地图渲染
+     * =========================================================================
+     */
+    function renderAll() {
+      const act = evaluateMask(state.currentMask);
+      const saveToll = Math.max(0, Math.round(state.fullFast.tolls - act.tolls));
+      const saveTimeH = (state.fullCheap.time - act.time) / 3600;
+      const eff = saveTimeH > 0.05 ? `${Math.round(act.tolls / saveTimeH)}元/h` : '--';
+
+      $('kpi-dist').textContent = `${fmtKm(act.dist)} km`;
+      $('kpi-time').textContent = fmtTime(act.time);
+      $('kpi-toll').textContent = `¥${Math.round(act.tolls)}`;
+      $('kpi-ratio').textContent = `${act.ratio.toFixed(0)}%`;
+      $('kpi-save-toll').textContent = saveToll > 0 ? `省 ¥${saveToll}` : '基准';
+      $('kpi-eff').textContent = eff;
+
+      $('map-status-text').textContent = `${state.originName} → ${state.destName} · ${state.segments.length} 段（已全部吸附至收费站/出入口）`;
+      $('badge-seg-cnt').textContent = state.segments.length;
+
+      renderParetoSvg(act);
+      renderCompareTable(act);
+      renderSegmentsTable();
+      renderRoadbook();
+
+      if (state.isLiveMode && state.map) renderAmapRoutes(false);
+      else renderDemoSvgMap();
+    }
+
+    function renderParetoSvg(active) {
+      const svg = $('pareto-svg');
+      const pts = state.paretoToll;
+      const W = 420, H = 175, pL = 42, pR = 16, pT = 14, pB = 26;
+      const maxToll = Math.max(...pts.map(p => p.tolls), 10);
+      const minToll = Math.min(...pts.map(p => p.tolls), 0);
+      const maxTime = Math.max(...pts.map(p => p.time), 3600);
+      const minTime = Math.min(...pts.map(p => p.time), 0);
+
+      const sx = (v) => pL + ((v - minToll) / (maxToll - minToll || 1)) * (W - pL - pR);
+      const sy = (v) => pT + (1 - (v - minTime) / (maxTime - minTime || 1)) * (H - pT - pB);
+
+      let html = `
+        <line x1="${pL}" y1="${pT}" x2="${pL}" y2="${H-pB}" stroke="#cbd5e1" stroke-width="1"/>
+        <line x1="${pL}" y1="${H-pB}" x2="${W-pR}" y2="${H-pB}" stroke="#cbd5e1" stroke-width="1"/>
+        <text x="${pL-5}" y="${pT+4}" text-anchor="end" font-size="10" fill="#64748b">${(maxTime/3600).toFixed(1)}h</text>
+        <text x="${pL-5}" y="${H-pB}" text-anchor="end" font-size="10" fill="#64748b">${(minTime/3600).toFixed(1)}h</text>
+        <text x="${pL}" y="${H-8}" font-size="10" fill="#64748b">¥${Math.round(minToll)}</text>
+        <text x="${W-pR}" y="${H-8}" text-anchor="end" font-size="10" fill="#64748b">¥${Math.round(maxToll)}</text>
+        <text x="${W/2+10}" y="${H-8}" text-anchor="middle" font-size="10" fill="#94a3b8">高速费 (¥)</text>
+      `;
+
+      const ax = sx(active.tolls), ay = sy(active.time);
+      html += `
+        <line x1="${ax.toFixed(1)}" y1="${pT}" x2="${ax.toFixed(1)}" y2="${H-pB}" stroke="#f97316" stroke-dasharray="3,3" stroke-opacity="0.6"/>
+        <line x1="${pL}" y1="${ay.toFixed(1)}" x2="${W-pR}" y2="${ay.toFixed(1)}" stroke="#f97316" stroke-dasharray="3,3" stroke-opacity="0.6"/>
+      `;
+
+      const poly = pts.map(p => `${sx(p.tolls).toFixed(1)},${sy(p.time).toFixed(1)}`).join(' ');
+      html += `<polyline points="${poly}" fill="none" stroke="#4f46e5" stroke-width="2" stroke-linejoin="round"/>`;
+
+      pts.forEach((p, idx) => {
+        const isAct = p.mask === active.mask;
+        html += `<circle cx="${sx(p.tolls).toFixed(1)}" cy="${sy(p.time).toFixed(1)}" r="${isAct ? 6 : 3.5}"
+          fill="${isAct ? '#f97316' : '#fff'}" stroke="${isAct ? '#fff' : '#4f46e5'}" stroke-width="2"
+          style="cursor:pointer;" data-pidx="${idx}">
+          <title>高速费 ¥${Math.round(p.tolls)} · 耗时 ${fmtTime(p.time)} · 高速占比 ${p.ratio.toFixed(0)}%</title>
+        </circle>`;
+      });
+
+      svg.innerHTML = html;
+      svg.querySelectorAll('circle[data-pidx]').forEach((el) => {
+        el.onclick = () => { state.currentMask = pts[Number(el.dataset.pidx)].mask; renderAll(); };
+      });
+    }
+
+    function renderCompareTable(active) {
+      const tbody = $('compare-tbody');
+      tbody.innerHTML = '';
+      state.benchmarks.forEach((b) => {
+        const c = b.combo;
+        const isAct = c.mask === active.mask;
+        const tr = document.createElement('tr');
+        if (isAct) tr.className = 'active-row';
+        tr.innerHTML = `
+          <td><strong>${b.name}</strong> <span style="font-size:10px;color:var(--text-light);">${b.tag}</span></td>
+          <td>${fmtKm(c.dist)} km</td>
+          <td style="color:var(--orange);font-weight:700;">¥${Math.round(c.tolls)}</td>
+          <td>${fmtTime(c.time)}</td>
+          <td>${c.ratio.toFixed(0)}%</td>
+          <td><span class="tag ${isAct ? 'tag-fast' : 'tag-roi'}">${isAct ? '当前' : '应用'}</span></td>
+        `;
+        tr.onclick = () => { state.currentMask = c.mask; renderAll(); };
+        tbody.appendChild(tr);
+      });
+    }
+
+    function renderSegmentsTable() {
+      const tbody = $('segments-tbody');
+      tbody.innerHTML = '';
+      state.segments.forEach((s, i) => {
+        const isFast = (state.currentMask & (1n << BigInt(i))) !== 0n;
+        const m = s.metrics;
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${i + 1}</td>
+          <td>
+            <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
+              <strong>${s.fromNode.name}</strong> ${snapTypeBadgeHtml(s.fromNode.snapType)}
+              <span style="color:var(--text-light);">→</span>
+              <strong>${s.toNode.name}</strong> ${snapTypeBadgeHtml(s.toNode.snapType)}
+              ${s.isRefined ? `<span class="tag tag-refine">✂ 自动细分</span>` : ''}
+            </div>
+          </td>
+          <td>${fmtKm(s.fast.distance)}km / ${fmtTime(s.fast.time)} / <b style="color:var(--orange);">¥${Math.round(s.fast.tolls)}</b></td>
+          <td>${fmtKm(s.cheap.distance)}km / ${fmtTime(s.cheap.time)} / ¥${Math.round(s.cheap.tolls)}</td>
+          <td><span class="tag tag-roi">${m.roiLabel}</span></td>
+          <td>
+            <div class="toggle-pill">
+              <button class="${isFast ? 'act-fast' : ''}" data-sidx="${i}" data-val="1">高速</button>
+              <button class="${!isFast ? 'act-cheap' : ''}" data-sidx="${i}" data-val="0">国道</button>
+            </div>
+          </td>
+        `;
+        tr.querySelectorAll('button[data-sidx]').forEach((btn) => {
+          btn.onclick = () => {
+            const wantFast = btn.dataset.val === '1';
+            const bit = 1n << BigInt(i);
+            state.currentMask = wantFast ? (state.currentMask | bit) : (state.currentMask & ~bit);
+            renderAll();
+          };
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    function buildMergedLegs() {
+      const legs = [];
+      state.segments.forEach((s, i) => {
+        const isFast = (state.currentMask & (1n << BigInt(i))) !== 0n;
+        const plan = isFast ? s.fast : s.cheap;
+        if (legs.length > 0 && legs[legs.length - 1].isFast === isFast) {
+          const last = legs[legs.length - 1];
+          last.toNode = s.toNode;
+          last.distance += plan.distance; last.time += plan.time; last.tolls += plan.tolls;
+          last.endIdx = i + 1;
+        } else {
+          legs.push({
+            isFast, startIdx: i + 1, endIdx: i + 1,
+            fromNode: s.fromNode, toNode: s.toNode,
+            distance: plan.distance, time: plan.time, tolls: plan.tolls
+          });
+        }
+      });
+      return legs;
+    }
+
+    function renderRoadbook() {
+      const legs = buildMergedLegs();
+      $('badge-leg-cnt').textContent = legs.length;
+      $('roadbook-summary').textContent = `已将 ${state.segments.length} 个细分段合并为 ${legs.length} 程（所有交接点均为真实收费站/普通道路）`;
+      const grid = $('roadbook-grid');
+      grid.innerHTML = '';
+
+      legs.forEach((leg, idx) => {
+        const a = leg.fromNode, b = leg.toNode;
+        const mPolicy = leg.isFast ? 0 : 1;
+        const appUri = `amapuri://route/plan/?slat=${a.lat.toFixed(6)}&slon=${a.lng.toFixed(6)}&sname=${encodeURIComponent(a.name)}&dlat=${b.lat.toFixed(6)}&dlon=${b.lng.toFixed(6)}&dname=${encodeURIComponent(b.name)}&dev=0&t=0&m=${mPolicy}`;
+        const webUri = `https://uri.amap.com/navigation?from=${a.lng.toFixed(6)},${a.lat.toFixed(6)},${encodeURIComponent(a.name)}&to=${b.lng.toFixed(6)},${b.lat.toFixed(6)},${encodeURIComponent(b.name)}&mode=car&policy=${leg.isFast ? 0 : 2}&coordinate=gaode&callnative=1`;
+
+        const card = document.createElement('div');
+        card.className = `leg-card ${leg.isFast ? 'fast' : ''}`;
+        card.innerHTML = `
+          <div class="leg-head">
+            <strong style="font-size:12.5px;">第 ${idx + 1} 程：${a.name} → ${b.name}</strong>
+            <span class="tag ${leg.isFast ? 'tag-fast' : 'tag-cheap'}">${leg.isFast ? '高速优先' : '少收费'}</span>
+          </div>
+          <div style="font-size:11.5px; color:var(--text-muted);">
+            合并第 ${leg.startIdx}${leg.endIdx > leg.startIdx ? '~' + leg.endIdx : ''} 段 · ${fmtKm(leg.distance)}km · ${fmtTime(leg.time)} · 过路费约 ¥${Math.round(leg.tolls)}
+          </div>
+          <div class="leg-actions">
+            <a class="nav-btn" href="${appUri}">📱 唤起高德 App 导航</a>
+            <a class="nav-btn sec" href="${webUri}" target="_blank" rel="noopener">🌐 高德网页版</a>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function renderDemoSvgMap() {
+      const svg = $('demo-svg');
+      const allPts = [];
+      state.segments.forEach(s => {
+        s.fast.path.forEach(p => allPts.push(p));
+        s.cheap.path.forEach(p => allPts.push(p));
+      });
+      let minLng = Infinity, maxLng = -Infinity, minLat = Infinity, maxLat = -Infinity;
+      allPts.forEach(([lng, lat]) => {
+        if (lng < minLng) minLng = lng; if (lng > maxLng) maxLng = lng;
+        if (lat < minLat) minLat = lat; if (lat > maxLat) maxLat = lat;
+      });
+      const padLng = (maxLng - minLng) * 0.25 || 1;
+      const padLat = (maxLat - minLat) * 0.14 || 1;
+      const proj = ([lng, lat]) => [
+        100 + ((lng - (minLng - padLng)) / ((maxLng + padLng) - (minLng - padLng))) * 800,
+        445 - ((lat - (minLat - padLat)) / ((maxLat + padLat) - (minLat - padLat))) * 375
+      ];
+
+      let html = '';
+      for (let x = 0; x <= 1000; x += 80) html += `<line x1="${x}" y1="0" x2="${x}" y2="500" stroke="#cbd5e1" stroke-opacity="0.35"/>`;
+      for (let y = 0; y <= 500; y += 80) html += `<line x1="0" y1="${y}" x2="1000" y2="${y}" stroke="#cbd5e1" stroke-opacity="0.35"/>`;
+
+      // 未选中备选线
+      state.segments.forEach((s, i) => {
+        const isFast = (state.currentMask & (1n << BigInt(i))) !== 0n;
+        const alt = isFast ? s.cheap : s.fast;
+        const pts = alt.path.map(p => proj(p).join(',')).join(' ');
+        html += `<polyline points="${pts}" fill="none" stroke="#94a3b8" stroke-width="2.5" stroke-dasharray="6,5" stroke-opacity="0.45"/>`;
+      });
+
+      // 主路线
+      state.segments.forEach((s, i) => {
+        const isFast = (state.currentMask & (1n << BigInt(i))) !== 0n;
+        const plan = isFast ? s.fast : s.cheap;
+        const pts = plan.path.map(p => proj(p).join(',')).join(' ');
+        const color = isFast ? '#f97316' : '#10b981';
+        html += `
+          <polyline points="${pts}" fill="none" stroke="#fff" stroke-width="9" stroke-linecap="round" stroke-linejoin="round" stroke-opacity="0.88"/>
+          <polyline points="${pts}" fill="none" stroke="${color}" stroke-width="5.5" stroke-linecap="round" stroke-linejoin="round"
+            style="cursor:pointer;" data-seg="${i}"/>
+        `;
+      });
+
+      // 节点标注
+      const drawn = new Set();
+      state.segments.forEach((s, i) => {
+        const drawNode = (node, isStart, isEnd) => {
+          if (drawn.has(node.poiId)) return;
+          drawn.add(node.poiId);
+          const [x, y] = proj([node.lng, node.lat]);
+          const fill = isStart ? '#4f46e5' : (isEnd ? '#ef4444' : (node.snapType === 'toll' ? '#d97706' : '#10b981'));
+          const r = (isStart || isEnd) ? 8.5 : 6;
+          const dx = (i % 2 === 0) ? 14 : -14;
+          const anchor = (i % 2 === 0) ? 'start' : 'end';
+          html += `<g transform="translate(${x.toFixed(1)},${y.toFixed(1)})">
+            <circle r="${r}" fill="${fill}" stroke="#fff" stroke-width="2"/>
+            <text x="${dx}" y="4" text-anchor="${anchor}" font-size="11" font-weight="700" fill="#0f172a" stroke="#fff" stroke-width="3" paint-order="stroke">${node.name}</text>
+          </g>`;
+        };
+        if (i === 0) drawNode(s.fromNode, true, false);
+        drawNode(s.toNode, false, i === state.segments.length - 1);
+      });
+
+      svg.innerHTML = html;
+      const tip = $('map-tooltip');
+      svg.querySelectorAll('polyline[data-seg]').forEach((el) => {
+        const i = Number(el.dataset.seg);
+        const s = state.segments[i];
+        el.addEventListener('mousemove', (e) => {
+          const rect = $('demo-map-wrap').getBoundingClientRect();
+          const isFast = (state.currentMask & (1n << BigInt(i))) !== 0n;
+          tip.innerHTML = `
+            <div style="font-weight:700;margin-bottom:3px;">第${i+1}段：${s.fromNode.name} → ${s.toNode.name}</div>
+            <div>当前：<b style="color:${isFast ? '#fb923c' : '#34d399'};">${isFast ? '高速路段' : '国道免费'}</b>（点击切换）</div>
+            <div>🟠 高速：${fmtKm(s.fast.distance)}km · ${fmtTime(s.fast.time)} · ¥${Math.round(s.fast.tolls)}</div>
+            <div>🟢 国道：${fmtKm(s.cheap.distance)}km · ${fmtTime(s.cheap.time)} · ¥${Math.round(s.cheap.tolls)}</div>
+          `;
+          tip.style.left = `${Math.min(rect.width - 275, e.clientX - rect.left + 12)}px`;
+          tip.style.top = `${Math.max(10, e.clientY - rect.top - 10)}px`;
+          tip.classList.add('active');
+        });
+        el.addEventListener('mouseleave', () => tip.classList.remove('active'));
+        el.addEventListener('click', () => { toggleSegmentManual(i); tip.classList.remove('active'); });
+      });
+    }
+
+    function renderAmapRoutes(fitView = false) {
+      if (!state.map) return;
+      const ov = state.amapOverlays;
+      if (ov.polylines.length) state.map.remove(ov.polylines);
+      if (ov.altLines.length) state.map.remove(ov.altLines);
+      if (ov.markers.length) state.map.remove(ov.markers);
+      ov.polylines = []; ov.altLines = []; ov.markers = [];
+
+      const drawn = new Set();
+      state.segments.forEach((s, i) => {
+        const isFast = (state.currentMask & (1n << BigInt(i))) !== 0n;
+        const mainPlan = isFast ? s.fast : s.cheap;
+        const altPlan = isFast ? s.cheap : s.fast;
+
+        const altLine = new AMap.Polyline({
+          path: altPlan.path, strokeColor: '#94a3b8', strokeWeight: 3.5,
+          strokeOpacity: 0.45, strokeStyle: 'dashed', zIndex: 40
+        });
+        const mainLine = new AMap.Polyline({
+          path: mainPlan.path, strokeColor: isFast ? '#f97316' : '#10b981',
+          strokeWeight: 6, strokeOpacity: 0.92, lineJoin: 'round', cursor: 'pointer', zIndex: 50
+        });
+        mainLine.on('click', () => toggleSegmentManual(i));
+        ov.altLines.push(altLine);
+        ov.polylines.push(mainLine);
+
+        const addMarker = (node, bg, prefix) => {
+          if (drawn.has(node.poiId)) return;
+          drawn.add(node.poiId);
+          ov.markers.push(new AMap.Marker({
+            position: [node.lng, node.lat],
+            content: `<div style="background:${bg};color:#fff;padding:2px 7px;border-radius:999px;font-size:10.5px;font-weight:700;border:2px solid #fff;white-space:nowrap;box-shadow:0 2px 6px rgba(0,0,0,0.2);">${prefix}${node.name}</div>`
+          }));
+        };
+        if (i === 0) addMarker(s.fromNode, '#4f46e5', '起 ');
+        if (i === state.segments.length - 1) {
+          addMarker(s.toNode, '#ef4444', '终 ');
+        } else {
+          const bg = s.toNode.snapType === 'toll' ? '#d97706' : (s.toNode.snapType === 'exit' ? '#2563eb' : '#10b981');
+          addMarker(s.toNode, bg, s.toNode.isSubdivided ? '✂ ' : '');
+        }
+      });
+
+      state.map.add([...ov.altLines, ...ov.polylines, ...ov.markers]);
+      if (fitView && ov.polylines.length) state.map.setFitView(ov.polylines, false, [50, 50, 50, 50]);
+    }
+
+    /**
+     * =========================================================================
+     * 七、路书导出与事件绑定
+     * =========================================================================
+     */
+    function generateRoadbookText() {
+      const legs = buildMergedLegs();
+      const act = evaluateMask(state.currentMask);
+      const lines = [
+        `【长途自驾混跑路书 Pro · 收费站吸附版】${state.originName} → ${state.destName}`,
+        `总里程：${fmtKm(act.dist)} km | 总耗时：${fmtTime(act.time)} | 预计高速费：¥${Math.round(act.tolls)} | 高速占比：${act.ratio.toFixed(0)}%`,
+        `==================================================`
+      ];
+      legs.forEach((leg, i) => {
+        const a = leg.fromNode, b = leg.toNode;
+        const uri = `amapuri://route/plan/?slat=${a.lat.toFixed(6)}&slon=${a.lng.toFixed(6)}&sname=${encodeURIComponent(a.name)}&dlat=${b.lat.toFixed(6)}&dlon=${b.lng.toFixed(6)}&dname=${encodeURIComponent(b.name)}&dev=0&t=0&m=${leg.isFast ? 0 : 1}`;
+        lines.push(`第 ${i + 1} 程 [${leg.isFast ? '高速优先' : '少收费'}] ${a.name} → ${b.name}`);
+        lines.push(`  里程 ${fmtKm(leg.distance)} km · 耗时 ${fmtTime(leg.time)} · 过路费约 ¥${Math.round(leg.tolls)}`);
+        lines.push(`  高德 App 唤起：${uri}\n`);
+      });
+      return lines.join('\n');
+    }
+
+    function copyText(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+      document.body.appendChild(ta); ta.select();
+      let ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) {}
+      document.body.removeChild(ta);
+      return ok;
+    }
+
+    function setSidebarOpen(open) {
+      $('sidebar').classList.toggle('open', open);
+      $('mobile-backdrop').classList.toggle('active', open);
+    }
+
+    function bindEvents() {
+      $('mobile-toggle').onclick = () => setSidebarOpen(!$('sidebar').classList.contains('open'));
+      $('sidebar-close-btn').onclick = () => setSidebarOpen(false);
+      $('mobile-backdrop').onclick = () => setSidebarOpen(false);
+
+      $('toggle-api-btn').onclick = () => {
+        const el = $('api-config-body');
+        const show = el.style.display === 'none';
+        el.style.display = show ? 'block' : 'none';
+        $('toggle-api-btn').textContent = show ? '收起配置 ▴' : '展开配置 ▾';
+      };
+      $('toggle-adv-btn').onclick = () => {
+        const el = $('adv-config-body');
+        const show = el.style.display === 'none';
+        el.style.display = show ? 'block' : 'none';
+        $('toggle-adv-btn').textContent = show ? '收起参数 ▴' : '高级参数 ▾';
+      };
+      $('toggle-log-btn').onclick = () => {
+        const el = $('log-list');
+        el.style.display = el.style.display === 'none' ? 'flex' : 'none';
+      };
+
+      $('cfg-snap-radius').oninput = (e) => { $('snap-radius-label').textContent = `${e.target.value} km`; };
+
+      $('seg-mode-tabs').querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.onclick = () => {
+          $('seg-mode-tabs').querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.segMode = btn.dataset.segmode;
+          $('manual-seg-wrap').style.display = state.segMode === 'manual' ? 'flex' : 'none';
+        };
+      });
+      $('manual-seg-slider').oninput = (e) => { $('manual-seg-label').textContent = `${e.target.value} 段`; };
+
+      $('opt-mode-tabs').querySelectorAll('.seg-btn').forEach((btn) => {
+        btn.onclick = () => {
+          $('opt-mode-tabs').querySelectorAll('.seg-btn').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          state.optMode = btn.dataset.opt;
+          if (state.optMode === 'ratio') state.sliderValue = 50;
+          else if (state.optMode === 'roi') state.sliderValue = 80;
+          else state.sliderValue = Math.round((state.paretoToll[0].tolls + state.paretoToll[state.paretoToll.length-1].tolls) * 0.45 / 10) * 10;
+          updateSliderBounds();
+          applySliderSelection();
+        };
+      });
+      $('opt-slider').oninput = applySliderSelection;
+
+      ['chk-fuel', 'cfg-fuel-rate'].forEach(id => {
+        $(id).addEventListener('change', () => {
+          rebuildParetoAndBenchmarks();
+          applySliderSelection();
+        });
+      });
+
+      $('load-amap-btn').onclick = async () => {
+        const key = $('amap-key').value.trim();
+        const secret = $('amap-secret').value.trim();
+        if (!key || !secret) { showToast('请填写 Key 和安全密钥', 'error'); return; }
+        localStorage.setItem('amap_pro_key', key);
+        localStorage.setItem('amap_pro_secret', secret);
+        try {
+          await loadAmapScript(key, secret);
+          initRealAmap();
+          showToast('高德 JS API 2.0 加载成功！已开启收费站 POI 吸附', 'success');
+        } catch (e) { showToast(e.message, 'error'); }
+      };
+      $('switch-demo-btn').onclick = () => {
+        state.isLiveMode = false;
+        $('map-container').classList.remove('active');
+        $('demo-map-wrap').classList.remove('hidden');
+        $('mode-badge').className = 'mode-badge demo';
+        $('mode-badge-text').textContent = '演示模式';
+        renderDemoSvgMap();
+      };
+
+      $('plan-btn').onclick = () => {
+        if (state.isLiveMode) runLiveAdaptivePipeline();
+        else runDemoAdaptivePipeline(false);
+      };
+      $('skip-anim-btn').onclick = () => { state.skipAnim = true; };
+      $('cancel-btn').onclick = () => { state.cancelFlag = true; };
+      $('map-fit-btn').onclick = () => {
+        if (state.isLiveMode && state.map && state.amapOverlays.polylines.length) {
+          state.map.setFitView(state.amapOverlays.polylines, false, [50, 50, 50, 50]);
+        } else {
+          renderDemoSvgMap();
+        }
+      };
+
+      $('ws-tab-group').querySelectorAll('.ws-tab').forEach((btn) => {
+        btn.onclick = () => {
+          $('ws-tab-group').querySelectorAll('.ws-tab').forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          const tab = btn.dataset.wstab;
+          $('panel-pareto').style.display = tab === 'pareto' ? 'grid' : 'none';
+          $('panel-segments').style.display = tab === 'segments' ? 'block' : 'none';
+          $('panel-roadbook').style.display = tab === 'roadbook' ? 'block' : 'none';
+        };
+      });
+
+      $('copy-roadbook-btn').onclick = () => {
+        if (copyText(generateRoadbookText())) showToast('完整路书已复制到剪贴板！', 'success');
+        else showToast('复制失败', 'error');
+      };
+      $('download-roadbook-btn').onclick = () => {
+        const blob = new Blob([generateRoadbookText()], { type: 'text/plain;charset=utf-8' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `混跑路书_${state.originName}_${state.destName}.txt`;
+        a.click();
+        URL.revokeObjectURL(a.href);
+      };
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      $('amap-key').value = localStorage.getItem('amap_pro_key') || '';
+      $('amap-secret').value = localStorage.getItem('amap_pro_secret') || '';
+      bindEvents();
+      runDemoAdaptivePipeline(true);
+    });
+  </script>
+</body>
+</html>
